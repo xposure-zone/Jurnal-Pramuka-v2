@@ -1,0 +1,100 @@
+# Jurnal Pembina Pramuka
+
+PWA: Next.js (App Router), Tailwind CSS, Supabase, Vercel.
+
+## 1. Uji lokal (Mode Preview)
+Perlu Node.js 20 atau lebih baru. Buka folder ini di VSCode, lalu di terminal:
+
+```bash
+npm install
+npm run dev
+```
+Buka http://localhost:3000 dan gunakan tombol Quick Login.
+(Manual: admin `admin@preview.local`, pembina `pembina`, password `preview123`.)
+
+- Data preview ada di memori: hilang saat halaman dimuat ulang (F5) atau URL diketik langsung.
+  Pindah halaman lewat menu aman. Setelah dimuat ulang, sesi login tetap ada.
+- Admin dan pembina berbagi data yang sama selama tab tidak dimuat ulang (keluar lalu masuk dengan peran lain).
+- Ceklok preview memakai pilihan simulasi lokasi (di dalam / luar radius).
+- File materi hanya bisa dibuka selama tab yang sama masih terbuka.
+
+## 2. Setup Supabase
+1. Buat proyek di supabase.com.
+2. SQL Editor: tempel seluruh isi `supabase/schema.sql`, lalu Run. Tidak ada data contoh yang dimasukkan.
+3. Authentication > Users > Add user (email + password, centang Auto Confirm).
+4. Daftarkan akun itu sebagai admin (SQL Editor, ganti email dan nama):
+   ```sql
+   insert into public.admin (id, nama)
+   select id, 'Nama Admin' from auth.users where email = 'admin@sekolahanda.sch.id';
+   ```
+   Pastikan hasilnya 1 baris. Disarankan juga mematikan pendaftaran mandiri (Authentication > Sign In / Providers).
+
+## 3. Hubungkan ke database asli
+Edit `.env.local`:
+```env
+NEXT_PUBLIC_IS_PREVIEW=false
+NEXT_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=kunci-anon-anda
+```
+Hentikan server lalu jalankan lagi `npm run dev`. Jangan pernah memakai kunci `service_role`.
+
+## 4. Urutan pengisian awal (admin)
+1. **Pengaturan**: nama sekolah, tahun ajaran, zona waktu, titik lokasi (berdiri di lokasi latihan, klik "Gunakan lokasi saya"), radius.
+2. **Data Rombel** > 3. **Data Siswa** > 4. **Data Pembina** > 5. **Jadwal & Libur**.
+
+Tanpa jadwal, pembina tidak melihat rombel apa pun. Untuk mengisi data tanggal lampau, mundurkan "Berlaku mulai" pada jadwal.
+
+## 5. Deploy ke Vercel
+1. `npm run build` untuk memastikan build berhasil.
+2. Push ke GitHub (`.env.local` sudah diabaikan oleh `.gitignore`), lalu Import di Vercel.
+3. Isi Environment Variables: `NEXT_PUBLIC_IS_PREVIEW=false`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
+4. Deploy. Bila variabel diubah, lakukan Redeploy.
+
+**Pasang di HP:** buka alamat Vercel. Android (Chrome): menu > Tambahkan ke layar utama. iPhone (Safari): Bagikan > Add to Home Screen. Aplikasi memerlukan internet (tidak ada mode offline).
+
+**GPS di HP** hanya berfungsi lewat HTTPS (Vercel) atau `localhost`. Alamat `http://192.168.x.x:3000` akan ditolak browser.
+
+## Impor dan ekspor
+| Menu | Impor (.xlsx) | Ekspor |
+|---|---|---|
+| Data Pembina | akun baru | Excel (tanpa password) |
+| Data Rombel | tambah / perbarui | Excel |
+| Data Siswa | tambah / perbarui berdasarkan NIS | Excel |
+| Rekap Siswa | presensi siswa | Excel, PDF |
+| Rekap Pembina, Rekap Jurnal, Riwayat | - | Excel, PDF |
+
+Unduh template dari tombol Impor. Format sel tanggal: `YYYY-MM-DD`, `DD/MM/YYYY`, atau sel bertipe tanggal.
+
+## Keamanan dan batasan
+- Role `anon` tidak punya akses ke tabel. Pembina hanya bisa memakai fungsi RPC yang memeriksa token (berlaku 7 hari).
+- Password pembina disimpan sebagai hash bcrypt dan tidak bisa dibaca lewat API. 5 kali gagal login mengunci akun 15 menit (orang lain yang tahu username bisa memicu kunci ini).
+- Admin harus terdaftar di tabel `admin`.
+- Bucket `materi` bersifat publik: siapa pun yang memegang tautan file dapat membukanya. Jangan unggah dokumen rahasia.
+- Radius dicek di server, tetapi koordinat GPS berasal dari HP sehingga masih bisa dipalsukan (aplikasi fake GPS).
+- Presensi dicatat per jadwal. Bila dua pembina dijadwalkan pada rombel dan hari yang sama, masing-masing punya presensi sendiri dan keduanya terhitung di rekap siswa.
+- Siswa, pembina, rombel, atau jadwal yang punya riwayat tidak bisa dihapus: nonaktifkan, atau akhiri jadwalnya.
+- Libur yang ditambahkan belakangan mengeluarkan tanggal itu dari perhitungan jurnal.
+
+## Tampilan
+- Tema Pramuka: cokelat, krem khaki, emas, dan merah. Warna diatur di `tailwind.config.js`. Warna grafik dan lencana ada di `src/components/Grafik.jsx`, `Dashboard.jsx`, dan `ui.jsx`.
+- Font Poppins dimuat dari Google Fonts (bila gagal, dipakai font bawaan perangkat).
+- Dashboard: periode 7 hari, 30 hari, atau 12 bulan terakhir. Lencana naik/turun membandingkan dengan periode sebelumnya (pada tampilan Tahunan: rentang sepanjang yang sama, setahun sebelumnya).
+- Grafik tren: periode tanpa data tidak diberi titik, dan garis menyambung ke titik data berikutnya.
+- Lonceng berisi pengingat yang dihitung saat dibuka, bukan notifikasi push.
+- Pada Mode Preview, grafik Mingguan bisa kosong karena data contoh berumur 7 hari atau lebih.
+
+## Layar pembuka dan login
+- Alur: layar pembuka (2,8 detik, bisa diketuk untuk melewati) > Selamat Datang > Masuk. Pengguna yang sudah login langsung ke dashboard setelah layar pembuka.
+- Satu form untuk semua: isian yang memuat `@` diperlakukan sebagai email admin, selain itu username pembina. Karena itu username pembina tidak boleh memuat `@` atau spasi (diperiksa di aplikasi).
+- Bila ada username lama yang memuat `@`, ubah lewat menu Data Pembina.
+- Tidak ada pendaftaran mandiri, login Google, atau Facebook.
+- Android menampilkan layar pembuka bawaan (dari `manifest.json`) sebelum animasi dan itu tidak bisa dianimasikan. Karena itu ikon `public/ikon-putih-*.png` dibuat sama dengan bingkai pertama animasi: tenda di latar putih. Ukurannya bisa sedikit berbeda antarperangkat.
+- Bila ikon atau manifest diubah, hapus aplikasi di HP lalu pasang lagi.
+
+## Aturan ceklok sesuai jadwal
+- Ceklok hanya pada hari ada jadwal pembina (masih berlaku dan bukan hari libur). Waktu diambil dari server.
+- Datang: dari (jam mulai - 30 menit) sampai jam selesai. Pulang: dari jam selesai sampai 120 menit sesudahnya. Ketiga batas bisa diubah di Pengaturan.
+- Beberapa jadwal sehari: tetap satu ceklok datang dan satu pulang. Datang boleh pada jendela jadwal mana pun; pulang mengikuti jadwal yang selesai paling akhir.
+- Jendela waktu tidak melewati tengah malam.
+- Izin/sakit hanya untuk tanggal yang ada jadwal. Koreksi oleh admin di Rekap Pembina tidak dibatasi.
+- Upgrade dari versi lama: jalankan ulang seluruh `supabase/schema.sql` SEBELUM deploy kode baru (data tidak dihapus).

@@ -1,0 +1,537 @@
+-- =====================================================================
+-- JURNAL PEMBINA PRAMUKA - skema Supabase (PostgreSQL)
+-- Jalankan seluruh isi file ini di SQL Editor Supabase.
+-- Aman dijalankan ulang: tidak menghapus data dan tidak mengisi data contoh.
+-- =====================================================================
+create extension if not exists pgcrypto with schema extensions;
+
+-- ---------------------------- TABEL ----------------------------------
+create table if not exists public.admin (
+  id uuid primary key references auth.users(id) on delete cascade,
+  nama text not null
+);
+
+create table if not exists public.pembina (
+  id uuid primary key default gen_random_uuid(),
+  username text not null unique check (username = lower(username) and length(username) >= 3),
+  password_hash text not null,
+  nama text not null,
+  no_hp text,
+  aktif boolean not null default true,
+  gagal_login int not null default 0,
+  terkunci_sampai timestamptz,
+  dibuat_pada timestamptz not null default now()
+);
+
+create table if not exists public.sesi_pembina (
+  id uuid primary key default gen_random_uuid(),
+  pembina_id uuid not null references public.pembina(id) on delete cascade,
+  token_hash text not null unique,
+  berlaku_sampai timestamptz not null
+);
+
+create table if not exists public.rombel (
+  id uuid primary key default gen_random_uuid(),
+  nama text not null,
+  tingkat text,
+  tahun_ajaran text not null,
+  aktif boolean not null default true,
+  unique (nama, tahun_ajaran)
+);
+
+create table if not exists public.siswa (
+  id uuid primary key default gen_random_uuid(),
+  nis text not null unique,
+  nama text not null,
+  jenis_kelamin text not null check (jenis_kelamin in ('L','P')),
+  rombel_id uuid not null references public.rombel(id) on delete restrict,
+  aktif boolean not null default true
+);
+
+-- hari: 1 = Senin ... 7 = Minggu
+create table if not exists public.jadwal (
+  id uuid primary key default gen_random_uuid(),
+  pembina_id uuid not null references public.pembina(id) on delete restrict,
+  rombel_id uuid not null references public.rombel(id) on delete restrict,
+  hari int not null check (hari between 1 and 7),
+  jam_mulai time not null,
+  jam_selesai time not null,
+  berlaku_mulai date not null default current_date,
+  berlaku_sampai date,
+  check (jam_selesai > jam_mulai),
+  check (berlaku_sampai is null or berlaku_sampai >= berlaku_mulai)
+);
+
+-- hari libur / latihan batal (rombel_id kosong = semua rombel)
+create table if not exists public.libur (
+  id uuid primary key default gen_random_uuid(),
+  tanggal date not null,
+  rombel_id uuid references public.rombel(id) on delete cascade,
+  keterangan text not null
+);
+
+create table if not exists public.absen_pembina (
+  id uuid primary key default gen_random_uuid(),
+  pembina_id uuid not null references public.pembina(id) on delete restrict,
+  tanggal date not null,
+  jam_datang timestamptz,
+  jam_pulang timestamptz,
+  status text not null check (status in ('hadir','izin','sakit','alpa')),
+  lat_datang double precision,
+  lng_datang double precision,
+  lat_pulang double precision,
+  lng_pulang double precision,
+  jarak_meter int,
+  keterangan text,
+  unique (pembina_id, tanggal)
+);
+
+create table if not exists public.pertemuan (
+  id uuid primary key default gen_random_uuid(),
+  jadwal_id uuid references public.jadwal(id) on delete restrict,
+  rombel_id uuid not null references public.rombel(id) on delete restrict,
+  pembina_id uuid references public.pembina(id) on delete restrict,
+  tanggal date not null,
+  unique (jadwal_id, tanggal)
+);
+
+create table if not exists public.absen_siswa (
+  id uuid primary key default gen_random_uuid(),
+  pertemuan_id uuid not null references public.pertemuan(id) on delete cascade,
+  siswa_id uuid not null references public.siswa(id) on delete restrict,
+  status text not null check (status in ('hadir','izin','sakit','alpa')),
+  keterangan text,
+  unique (pertemuan_id, siswa_id)
+);
+
+create table if not exists public.jurnal (
+  id uuid primary key default gen_random_uuid(),
+  pertemuan_id uuid not null unique references public.pertemuan(id) on delete cascade,
+  materi_latihan text not null,
+  kegiatan text not null,
+  kendala text,
+  tindak_lanjut text,
+  diperbarui_pada timestamptz not null default now()
+);
+
+create table if not exists public.materi (
+  id uuid primary key default gen_random_uuid(),
+  judul text not null,
+  deskripsi text,
+  tautan text check (tautan is null or tautan ~* '^https?://'),
+  file_path text,
+  file_nama text,
+  admin_id uuid references public.admin(id) on delete set null,
+  dibuat_pada timestamptz not null default now()
+);
+
+create table if not exists public.komentar_materi (
+  id uuid primary key default gen_random_uuid(),
+  materi_id uuid not null references public.materi(id) on delete cascade,
+  pembina_id uuid references public.pembina(id) on delete cascade,
+  admin_id uuid references public.admin(id) on delete cascade,
+  parent_id uuid references public.komentar_materi(id) on delete cascade,
+  isi text not null check (length(trim(isi)) between 1 and 2000),
+  dibuat_pada timestamptz not null default now(),
+  check (num_nonnulls(pembina_id, admin_id) = 1)
+);
+
+create table if not exists public.pengaturan (
+  id int primary key default 1 check (id = 1),
+  nama_sekolah text not null default '',
+  latitude double precision check (latitude between -90 and 90),
+  longitude double precision check (longitude between -180 and 180),
+  radius_meter int not null default 100 check (radius_meter between 10 and 5000),
+  tahun_ajaran text not null default '',
+  zona_waktu text not null default 'Asia/Jakarta'
+    check (zona_waktu in ('Asia/Jakarta','Asia/Makassar','Asia/Jayapura'))
+);
+-- Batas waktu ceklok (ditambahkan lewat ALTER agar database lama ikut diperbarui)
+alter table public.pengaturan
+  add column if not exists ceklok_buka_menit int not null default 30 check (ceklok_buka_menit between 0 and 240),
+  add column if not exists ceklok_pulang_awal_menit int not null default 0 check (ceklok_pulang_awal_menit between 0 and 120),
+  add column if not exists ceklok_batas_pulang_menit int not null default 120 check (ceklok_batas_pulang_menit between 0 and 720);
+
+-- Satu baris konfigurasi kosong (bukan data contoh)
+insert into public.pengaturan (id) values (1) on conflict (id) do nothing;
+
+create index if not exists idx_siswa_rombel on public.siswa(rombel_id);
+create index if not exists idx_pertemuan_tanggal on public.pertemuan(tanggal);
+create index if not exists idx_absen_pembina_tanggal on public.absen_pembina(tanggal);
+create index if not exists idx_absen_siswa_siswa on public.absen_siswa(siswa_id);
+
+-- Balasan hanya satu tingkat dan harus pada materi yang sama
+create or replace function public.cek_komentar() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  if new.parent_id is not null and not exists (
+    select 1 from komentar_materi k
+    where k.id = new.parent_id and k.materi_id = new.materi_id and k.parent_id is null
+  ) then
+    raise exception 'Komentar induk tidak valid';
+  end if;
+  return new;
+end $$;
+drop trigger if exists trg_cek_komentar on public.komentar_materi;
+create trigger trg_cek_komentar before insert or update on public.komentar_materi
+for each row execute function public.cek_komentar();
+
+-- ------------------------- HAK AKSES & RLS ---------------------------
+create or replace function public.is_admin() returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (select 1 from admin where id = auth.uid()) $$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['admin','pembina','sesi_pembina','rombel','siswa','jadwal','libur',
+    'absen_pembina','pertemuan','absen_siswa','jurnal','materi','komentar_materi','pengaturan']
+  loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('revoke all on public.%I from anon, authenticated', t);
+    execute format('drop policy if exists admin_penuh on public.%I', t);
+  end loop;
+  foreach t in array array['rombel','siswa','jadwal','libur','absen_pembina','pertemuan',
+    'absen_siswa','jurnal','materi','komentar_materi','pengaturan']
+  loop
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+    execute format('create policy admin_penuh on public.%I for all to authenticated
+      using (public.is_admin()) with check (public.is_admin())', t);
+  end loop;
+end $$;
+
+grant select on public.admin to authenticated;
+create policy admin_penuh on public.admin for select to authenticated using (public.is_admin());
+
+-- password_hash TIDAK diberikan ke siapa pun lewat API
+grant select (id, username, nama, no_hp, aktif, dibuat_pada), delete on public.pembina to authenticated;
+create policy admin_penuh on public.pembina for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+-- Pengunjung (halaman login) hanya boleh tahu nama sekolah
+create or replace function public.info_publik() returns jsonb
+language sql stable security definer set search_path = public as
+$$ select jsonb_build_object('nama_sekolah', nama_sekolah, 'zona_waktu', zona_waktu) from pengaturan where id = 1 $$;
+
+-- ------------------------ FUNGSI UNTUK ADMIN -------------------------
+create or replace function public.admin_simpan_pembina(
+  p_id uuid, p_username text, p_password text, p_nama text, p_no_hp text, p_aktif boolean
+) returns uuid language plpgsql security definer set search_path = public, extensions as $$
+declare v_id uuid := p_id;
+begin
+  if not public.is_admin() then raise exception 'Hanya admin'; end if;
+  if coalesce(trim(p_nama),'') = '' or length(coalesce(trim(p_username),'')) < 3 then
+    raise exception 'Nama wajib diisi dan username minimal 3 karakter';
+  end if;
+  if coalesce(p_password,'') <> '' and length(p_password) < 8 then
+    raise exception 'Password minimal 8 karakter';
+  end if;
+  if v_id is null then
+    if coalesce(p_password,'') = '' then raise exception 'Password wajib untuk akun baru'; end if;
+    insert into pembina (username, password_hash, nama, no_hp, aktif)
+    values (lower(trim(p_username)), crypt(p_password, gen_salt('bf', 10)), trim(p_nama), p_no_hp, coalesce(p_aktif, true))
+    returning id into v_id;
+  else
+    update pembina set username = lower(trim(p_username)), nama = trim(p_nama), no_hp = p_no_hp,
+      aktif = coalesce(p_aktif, true),
+      password_hash = case when coalesce(p_password,'') = '' then password_hash else crypt(p_password, gen_salt('bf', 10)) end,
+      gagal_login = case when coalesce(p_password,'') = '' then gagal_login else 0 end,
+      terkunci_sampai = case when coalesce(p_password,'') = '' then terkunci_sampai else null end
+    where id = v_id;
+    if coalesce(p_password,'') <> '' or p_aktif = false then
+      delete from sesi_pembina where pembina_id = v_id;
+    end if;
+  end if;
+  return v_id;
+end $$;
+
+-- ----------------------- FUNGSI UNTUK PEMBINA ------------------------
+create or replace function public._sesi(p_token text) returns uuid
+language plpgsql security definer set search_path = public, extensions as $$
+declare v uuid;
+begin
+  select s.pembina_id into v from sesi_pembina s join pembina p on p.id = s.pembina_id
+  where s.token_hash = encode(digest(p_token, 'sha256'), 'hex')
+    and s.berlaku_sampai > now() and p.aktif;
+  if v is null then raise exception 'SESI_BERAKHIR'; end if;
+  return v;
+end $$;
+
+-- Mengembalikan {ok:false} (bukan exception) agar hitungan gagal login tersimpan
+create or replace function public.pembina_login(p_username text, p_password text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare u pembina%rowtype; v_token text;
+begin
+  select * into u from pembina where username = lower(trim(p_username)) for update;
+  if u.id is null or not u.aktif then
+    return jsonb_build_object('ok', false, 'pesan', 'Username atau password salah');
+  end if;
+  if u.terkunci_sampai > now() then
+    return jsonb_build_object('ok', false, 'pesan', 'Terlalu banyak percobaan. Coba lagi 15 menit lagi.');
+  end if;
+  if u.password_hash <> crypt(p_password, u.password_hash) then
+    update pembina set
+      gagal_login = case when gagal_login >= 4 then 0 else gagal_login + 1 end,
+      terkunci_sampai = case when gagal_login >= 4 then now() + interval '15 minutes' else null end
+    where id = u.id;
+    return jsonb_build_object('ok', false, 'pesan', 'Username atau password salah');
+  end if;
+  update pembina set gagal_login = 0, terkunci_sampai = null where id = u.id;
+  delete from sesi_pembina where pembina_id = u.id and berlaku_sampai < now();
+  v_token := encode(gen_random_bytes(32), 'hex');
+  insert into sesi_pembina (pembina_id, token_hash, berlaku_sampai)
+  values (u.id, encode(digest(v_token, 'sha256'), 'hex'), now() + interval '7 days');
+  return jsonb_build_object('ok', true, 'token', v_token, 'id', u.id, 'nama', u.nama);
+end $$;
+
+create or replace function public.pembina_logout(p_token text) returns void
+language sql security definer set search_path = public, extensions as
+$$ delete from sesi_pembina where token_hash = encode(digest(p_token, 'sha256'), 'hex') $$;
+
+-- Semua data milik pembina yang login (hanya rombel sesuai jadwalnya)
+create or replace function public.pembina_data(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v uuid := public._sesi(p_token); v_hari_ini date; r jsonb;
+begin
+  select (now() at time zone zona_waktu)::date into v_hari_ini from pengaturan where id = 1;
+  select jsonb_build_object(
+    'profil', (select jsonb_build_object('id',id,'nama',nama,'username',username,'no_hp',no_hp) from pembina where id = v),
+    'pengaturan', (select to_jsonb(g) from pengaturan g where id = 1),
+    'jadwal', coalesce((select jsonb_agg(to_jsonb(j)) from jadwal j where pembina_id = v), '[]'),
+    'rombel', coalesce((select jsonb_agg(to_jsonb(x)) from rombel x where
+        id in (select rombel_id from jadwal where pembina_id = v)
+        or id in (select rombel_id from pertemuan where pembina_id = v)), '[]'),
+    -- siswa: hanya rombel dengan jadwal yang masih berlaku
+    'siswa', coalesce((select jsonb_agg(to_jsonb(s) order by s.nama) from siswa s where s.rombel_id in (
+        select rombel_id from jadwal where pembina_id = v and (berlaku_sampai is null or berlaku_sampai >= v_hari_ini))
+        or s.id in (select a.siswa_id from absen_siswa a join pertemuan p on p.id = a.pertemuan_id where p.pembina_id = v)), '[]'),
+    'libur', coalesce((select jsonb_agg(to_jsonb(l)) from libur l), '[]'),
+    'absen_pembina', coalesce((select jsonb_agg(to_jsonb(a) order by a.tanggal desc) from absen_pembina a where pembina_id = v), '[]'),
+    'pertemuan', coalesce((select jsonb_agg(to_jsonb(p) order by p.tanggal desc) from pertemuan p where pembina_id = v), '[]'),
+    'absen_siswa', coalesce((select jsonb_agg(to_jsonb(a)) from absen_siswa a join pertemuan p on p.id = a.pertemuan_id where p.pembina_id = v), '[]'),
+    'jurnal', coalesce((select jsonb_agg(to_jsonb(n)) from jurnal n join pertemuan p on p.id = n.pertemuan_id where p.pembina_id = v), '[]')
+  ) into r;
+  return r;
+end $$;
+
+-- Jadwal milik pembina yang berlaku pada suatu tanggal (hari libur dikecualikan)
+create or replace function public._jadwal_pada(p_pembina uuid, p_tanggal date) returns setof public.jadwal
+language sql stable security definer set search_path = public as $$
+  select j.* from jadwal j
+  where j.pembina_id = p_pembina and j.hari = extract(isodow from p_tanggal)
+    and p_tanggal >= j.berlaku_mulai and (j.berlaku_sampai is null or p_tanggal <= j.berlaku_sampai)
+    and not exists (select 1 from libur l where l.tanggal = p_tanggal and (l.rombel_id is null or l.rombel_id = j.rombel_id))
+$$;
+
+-- menit sejak 00:00 menjadi teks HH:MM (dibatasi dalam satu hari)
+create or replace function public._jam_teks(p_menit int) returns text
+language sql immutable as $$ select to_char(time '00:00' + make_interval(mins => least(greatest(p_menit, 0), 1439)), 'HH24:MI') $$;
+
+create or replace function public.pembina_ceklok(
+  p_token text, p_jenis text, p_lat double precision, p_lng double precision, p_akurasi double precision
+) returns void language plpgsql security definer set search_path = public as $$
+declare v uuid := public._sesi(p_token); g pengaturan%rowtype; v_tgl date; v_jarak double precision; a absen_pembina%rowtype;
+  v_lokal timestamp; v_menit int; v_akhir int; v_jendela text;
+begin
+  select * into g from pengaturan where id = 1;
+  if p_jenis is null or p_jenis not in ('datang', 'pulang') then raise exception 'Jenis ceklok tidak valid'; end if;
+
+  -- Waktu selalu dari server, bukan dari jam HP
+  v_lokal := now() at time zone g.zona_waktu;
+  v_tgl := v_lokal::date;
+  v_menit := extract(hour from v_lokal)::int * 60 + extract(minute from v_lokal)::int;
+  if not exists (select 1 from _jadwal_pada(v, v_tgl)) then
+    raise exception 'Tidak ada jadwal latihan untuk Anda hari ini';
+  end if;
+  if p_jenis = 'datang' then
+    if not exists (select 1 from _jadwal_pada(v, v_tgl) j
+        where v_menit between (extract(epoch from j.jam_mulai) / 60)::int - g.ceklok_buka_menit
+                          and (extract(epoch from j.jam_selesai) / 60)::int) then
+      select string_agg(_jam_teks((extract(epoch from j.jam_mulai) / 60)::int - g.ceklok_buka_menit) || '-' || to_char(j.jam_selesai, 'HH24:MI'), ', ' order by j.jam_mulai)
+        into v_jendela from _jadwal_pada(v, v_tgl) j;
+      raise exception 'Di luar jam ceklok datang. Hari ini dibuka pukul %', v_jendela;
+    end if;
+  else
+    -- Satu catatan per hari: pulang mengikuti jadwal yang selesai paling akhir
+    select max((extract(epoch from j.jam_selesai) / 60)::int) into v_akhir from _jadwal_pada(v, v_tgl) j;
+    if v_menit < v_akhir - g.ceklok_pulang_awal_menit then
+      raise exception 'Ceklok pulang baru dibuka pukul %', _jam_teks(v_akhir - g.ceklok_pulang_awal_menit);
+    end if;
+    if v_menit > v_akhir + g.ceklok_batas_pulang_menit then
+      raise exception 'Ceklok pulang sudah ditutup pukul %', _jam_teks(v_akhir + g.ceklok_batas_pulang_menit);
+    end if;
+  end if;
+
+  if g.latitude is null or g.longitude is null then raise exception 'Admin belum mengatur titik lokasi'; end if;
+  if p_lat is null or p_lng is null or p_akurasi is null then raise exception 'Lokasi GPS tidak tersedia'; end if;
+  if not (p_akurasi >= 0 and p_akurasi <= greatest(g.radius_meter, 100)) then
+    raise exception 'Akurasi GPS kurang baik (± % m). Pindah ke area terbuka lalu coba lagi.', round(p_akurasi::numeric);
+  end if;
+  v_jarak := 2 * 6371000 * asin(least(1, sqrt(
+    power(sin(radians(p_lat - g.latitude) / 2), 2) +
+    cos(radians(g.latitude)) * cos(radians(p_lat)) * power(sin(radians(p_lng - g.longitude) / 2), 2))));
+  if not (v_jarak <= g.radius_meter) then
+    raise exception 'Di luar radius: jarak Anda % m, batas % m', round(v_jarak::numeric), g.radius_meter;
+  end if;
+  select * into a from absen_pembina where pembina_id = v and tanggal = v_tgl for update;
+  if p_jenis = 'datang' then
+    if a.id is not null then raise exception 'Kehadiran hari ini sudah tercatat'; end if;
+    insert into absen_pembina (pembina_id, tanggal, jam_datang, status, lat_datang, lng_datang, jarak_meter)
+    values (v, v_tgl, now(), 'hadir', p_lat, p_lng, round(v_jarak));
+  else
+    if a.id is null or a.jam_datang is null then raise exception 'Belum ceklok datang'; end if;
+    if a.jam_pulang is not null then raise exception 'Sudah ceklok pulang'; end if;
+    update absen_pembina set jam_pulang = now(), lat_pulang = p_lat, lng_pulang = p_lng where id = a.id;
+  end if;
+end $$;
+
+create or replace function public.pembina_izin(p_token text, p_tanggal date, p_status text, p_keterangan text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v uuid := public._sesi(p_token); v_hari_ini date;
+begin
+  select (now() at time zone zona_waktu)::date into v_hari_ini from pengaturan where id = 1;
+  if p_status is null or p_status not in ('izin','sakit') then raise exception 'Status tidak valid'; end if;
+  if p_tanggal is null or p_tanggal < v_hari_ini then raise exception 'Tanggal tidak boleh sebelum hari ini'; end if;
+  if coalesce(trim(p_keterangan),'') = '' then raise exception 'Keterangan wajib diisi'; end if;
+  if not exists (select 1 from _jadwal_pada(v, p_tanggal)) then
+    raise exception 'Tidak ada jadwal latihan untuk Anda pada tanggal itu';
+  end if;
+  if exists (select 1 from absen_pembina where pembina_id = v and tanggal = p_tanggal) then
+    raise exception 'Sudah ada catatan kehadiran pada tanggal itu';
+  end if;
+  insert into absen_pembina (pembina_id, tanggal, status, keterangan) values (v, p_tanggal, p_status, trim(p_keterangan));
+end $$;
+
+-- Pastikan jadwal milik pembina dan tanggalnya sah, lalu ambil/buat pertemuan
+create or replace function public._pertemuan(p_pembina uuid, p_jadwal uuid, p_tanggal date) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare j jadwal%rowtype; v uuid; v_hari_ini date;
+begin
+  select (now() at time zone zona_waktu)::date into v_hari_ini from pengaturan where id = 1;
+  select * into j from jadwal where id = p_jadwal and pembina_id = p_pembina;
+  if j.id is null then raise exception 'Jadwal tidak ditemukan untuk akun ini'; end if;
+  if p_tanggal is null or p_tanggal > v_hari_ini then raise exception 'Tanggal belum tiba'; end if;
+  if extract(isodow from p_tanggal) <> j.hari or p_tanggal < j.berlaku_mulai
+     or (j.berlaku_sampai is not null and p_tanggal > j.berlaku_sampai) then
+    raise exception 'Tanggal tidak sesuai jadwal';
+  end if;
+  if exists (select 1 from libur where tanggal = p_tanggal and (rombel_id is null or rombel_id = j.rombel_id)) then
+    raise exception 'Tanggal ini ditandai libur';
+  end if;
+  insert into pertemuan (jadwal_id, rombel_id, pembina_id, tanggal)
+  values (j.id, j.rombel_id, p_pembina, p_tanggal)
+  on conflict (jadwal_id, tanggal) do nothing;
+  select id into v from pertemuan where jadwal_id = j.id and tanggal = p_tanggal and pembina_id = p_pembina;
+  if v is null then raise exception 'Pertemuan ini tercatat atas pembina lain'; end if;
+  return v;
+end $$;
+
+-- p_data: [{"siswa_id": "...", "status": "hadir", "keterangan": ""}]
+create or replace function public.pembina_simpan_absen(p_token text, p_jadwal uuid, p_tanggal date, p_data jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare v uuid := public._sesi(p_token); v_p uuid; v_rombel uuid; x record;
+begin
+  v_p := public._pertemuan(v, p_jadwal, p_tanggal);
+  select rombel_id into v_rombel from pertemuan where id = v_p;
+  for x in select * from jsonb_to_recordset(p_data) as t(siswa_id uuid, status text, keterangan text) loop
+    if not exists (select 1 from siswa where id = x.siswa_id and rombel_id = v_rombel and aktif)
+       and not exists (select 1 from absen_siswa where pertemuan_id = v_p and siswa_id = x.siswa_id) then
+      raise exception 'Siswa bukan anggota rombel ini';
+    end if;
+    insert into absen_siswa (pertemuan_id, siswa_id, status, keterangan)
+    values (v_p, x.siswa_id, x.status, nullif(trim(x.keterangan), ''))
+    on conflict (pertemuan_id, siswa_id) do update set status = excluded.status, keterangan = excluded.keterangan;
+  end loop;
+end $$;
+
+create or replace function public.pembina_simpan_jurnal(
+  p_token text, p_jadwal uuid, p_tanggal date, p_materi text, p_kegiatan text, p_kendala text, p_tindak text
+) returns void language plpgsql security definer set search_path = public as $$
+declare v uuid := public._sesi(p_token); v_p uuid;
+begin
+  if coalesce(trim(p_materi),'') = '' or coalesce(trim(p_kegiatan),'') = '' then
+    raise exception 'Materi latihan dan kegiatan wajib diisi';
+  end if;
+  v_p := public._pertemuan(v, p_jadwal, p_tanggal);
+  insert into jurnal (pertemuan_id, materi_latihan, kegiatan, kendala, tindak_lanjut)
+  values (v_p, trim(p_materi), trim(p_kegiatan), p_kendala, p_tindak)
+  on conflict (pertemuan_id) do update set materi_latihan = excluded.materi_latihan,
+    kegiatan = excluded.kegiatan, kendala = excluded.kendala, tindak_lanjut = excluded.tindak_lanjut,
+    diperbarui_pada = now();
+end $$;
+
+create or replace function public.pembina_materi(p_token text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v uuid := public._sesi(p_token);
+begin
+  return jsonb_build_object(
+    'materi', coalesce((select jsonb_agg(to_jsonb(m) - 'admin_id' order by m.dibuat_pada desc) from materi m), '[]'),
+    'komentar', coalesce((select jsonb_agg(jsonb_build_object(
+        'id', k.id, 'materi_id', k.materi_id, 'parent_id', k.parent_id, 'isi', k.isi, 'dibuat_pada', k.dibuat_pada,
+        'penulis', coalesce(p.nama, a.nama), 'dari_admin', k.admin_id is not null,
+        'milik_saya', coalesce(k.pembina_id = v, false)) order by k.dibuat_pada)
+      from komentar_materi k left join pembina p on p.id = k.pembina_id left join admin a on a.id = k.admin_id), '[]'));
+end $$;
+
+create or replace function public.pembina_komentar(p_token text, p_materi uuid, p_parent uuid, p_isi text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v uuid := public._sesi(p_token);
+begin
+  insert into komentar_materi (materi_id, pembina_id, parent_id, isi) values (p_materi, v, p_parent, trim(p_isi));
+end $$;
+
+create or replace function public.pembina_hapus_komentar(p_token text, p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v uuid := public._sesi(p_token);
+begin
+  delete from komentar_materi where id = p_id and pembina_id = v;
+end $$;
+
+create or replace function public.pembina_ganti_password(p_token text, p_lama text, p_baru text)
+returns void language plpgsql security definer set search_path = public, extensions as $$
+declare v uuid := public._sesi(p_token);
+begin
+  if length(coalesce(p_baru,'')) < 8 then raise exception 'Password baru minimal 8 karakter'; end if;
+  if not exists (select 1 from pembina where id = v and password_hash = crypt(p_lama, password_hash)) then
+    raise exception 'Password lama salah';
+  end if;
+  update pembina set password_hash = crypt(p_baru, gen_salt('bf', 10)) where id = v;
+  delete from sesi_pembina where pembina_id = v and token_hash <> encode(digest(p_token, 'sha256'), 'hex');
+end $$;
+
+-- ------------------------- IZIN EKSEKUSI -----------------------------
+revoke execute on function public._sesi(text) from public, anon, authenticated;
+revoke execute on function public._jadwal_pada(uuid, date) from public, anon, authenticated;
+revoke execute on function public._jam_teks(int) from public, anon, authenticated;
+revoke execute on function public._pertemuan(uuid, uuid, date) from public, anon, authenticated;
+revoke execute on function public.admin_simpan_pembina(uuid,text,text,text,text,boolean) from public, anon;
+grant execute on function public.admin_simpan_pembina(uuid,text,text,text,text,boolean) to authenticated;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function
+  public.info_publik(), public.pembina_login(text,text), public.pembina_logout(text), public.pembina_data(text),
+  public.pembina_ceklok(text,text,double precision,double precision,double precision),
+  public.pembina_izin(text,date,text,text), public.pembina_simpan_absen(text,uuid,date,jsonb),
+  public.pembina_simpan_jurnal(text,uuid,date,text,text,text,text), public.pembina_materi(text),
+  public.pembina_komentar(text,uuid,uuid,text), public.pembina_hapus_komentar(text,uuid),
+  public.pembina_ganti_password(text,text,text)
+to anon, authenticated;
+
+-- ---------------------------- STORAGE --------------------------------
+-- Bucket publik: file hanya bisa dibuka bila tahu tautannya (nama acak).
+-- Unggah, daftar, dan hapus hanya untuk admin.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('materi', 'materi', true, 10485760, array[
+  'application/pdf','application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public = excluded.public, file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists materi_admin on storage.objects;
+create policy materi_admin on storage.objects for all to authenticated
+  using (bucket_id = 'materi' and public.is_admin())
+  with check (bucket_id = 'materi' and public.is_admin());
+
+notify pgrst, 'reload schema';
