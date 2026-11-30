@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Jurnal Pembina Pramuka
 
 PWA: Next.js (App Router), Tailwind CSS, Supabase, Vercel.
@@ -98,3 +99,6 @@ Unduh template dari tombol Impor. Format sel tanggal: `YYYY-MM-DD`, `DD/MM/YYYY`
 - Jendela waktu tidak melewati tengah malam.
 - Izin/sakit hanya untuk tanggal yang ada jadwal. Koreksi oleh admin di Rekap Pembina tidak dibatasi.
 - Upgrade dari versi lama: jalankan ulang seluruh `supabase/schema.sql` SEBELUM deploy kode baru (data tidak dihapus).
+=======
+# Jurnal-Pramuka-v2
+>>>>>>> 1f2879424ee9b5d5b5d460b50611e47fb6298232
