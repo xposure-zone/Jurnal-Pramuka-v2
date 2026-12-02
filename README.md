@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Jurnal Pembina Pramuka
 
 PWA: Next.js (App Router), Tailwind CSS, Supabase, Vercel.
@@ -84,6 +83,14 @@ Unduh template dari tombol Impor. Format sel tanggal: `YYYY-MM-DD`, `DD/MM/YYYY`
 - Lonceng berisi pengingat yang dihitung saat dibuka, bukan notifikasi push.
 - Pada Mode Preview, grafik Mingguan bisa kosong karena data contoh berumur 7 hari atau lebih.
 
+## Tema gelap Pramuka dan Postingan (HP dan tablet)
+- Di bawah 1024 px (HP dan tablet) tampil menu bawah melayang dan tema **gelap cokelat Pramuka**. Desktop (1024 px ke atas) tetap terang dengan menu samping.
+- Tema mengikuti pengaturan HP. Pembina atau admin bisa mengganti lewat menu **⋮** di pojok kanan atas: **Sistem / Terang / Gelap**. Pilihan tersimpan di perangkat itu saja (localStorage).
+- Warna tema ada di `src/app/globals.css` (variabel `--c-*` dan blok `html[data-tema='gelap']`). Ubah di sana untuk mengganti palet.
+- Beranda pembina: ringkasan 2x2 (4 kolom di tablet), jadwal hari ini dengan penanda Berlangsung/Berikutnya/Selesai, lalu **Postingan**.
+- Materi dari admin tampil sebagai kartu **Postingan**. Ketuk kartu untuk membuka detail layar penuh (deskripsi, file atau tautan, komentar). Materi berumur kurang dari 3 hari bertanda **Baru**. Tidak ada perubahan database untuk fitur ini.
+- File: `src/components/Postingan.jsx` (kartu dan detail), `src/components/Tema.jsx` (tombol tema), `BottomNav.jsx`, `Topbar.jsx`.
+
 ## Layar pembuka dan login
 - Alur: layar pembuka (2,8 detik, bisa diketuk untuk melewati) > Selamat Datang > Masuk. Pengguna yang sudah login langsung ke dashboard setelah layar pembuka.
 - Satu form untuk semua: isian yang memuat `@` diperlakukan sebagai email admin, selain itu username pembina. Karena itu username pembina tidak boleh memuat `@` atau spasi (diperiksa di aplikasi).
@@ -99,6 +106,3 @@ Unduh template dari tombol Impor. Format sel tanggal: `YYYY-MM-DD`, `DD/MM/YYYY`
 - Jendela waktu tidak melewati tengah malam.
 - Izin/sakit hanya untuk tanggal yang ada jadwal. Koreksi oleh admin di Rekap Pembina tidak dibatasi.
 - Upgrade dari versi lama: jalankan ulang seluruh `supabase/schema.sql` SEBELUM deploy kode baru (data tidak dihapus).
-=======
-# Jurnal-Pramuka-v2
->>>>>>> 1f2879424ee9b5d5b5d460b50611e47fb6298232

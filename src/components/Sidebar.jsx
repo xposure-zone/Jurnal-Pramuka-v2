@@ -9,7 +9,7 @@ const AJAKAN = {
 export default function Sidebar({ role, menu, path, sekolah, onLogout }) {
   const ajakan = AJAKAN[role];
   return (
-    <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col overflow-y-auto bg-white p-4 md:flex">
+    <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col overflow-y-auto bg-surface p-4 lg:flex">
       <div className="mb-5 flex items-center gap-2 px-1">
         <span className="rounded-xl bg-pramuka-700 p-2 text-white"><Tent size={20} /></span>
         <div className="min-w-0">
@@ -26,10 +26,10 @@ export default function Sidebar({ role, menu, path, sekolah, onLogout }) {
       </nav>
       <div className="mt-auto pt-10">
         <div className="relative rounded-2xl bg-pramuka-700 px-3 pb-3 pt-8 text-center text-white">
-          <span className="absolute -top-6 left-1/2 -translate-x-1/2 rounded-full bg-white p-3 text-pramuka-700 shadow-md"><Compass size={24} /></span>
+          <span className="absolute -top-6 left-1/2 -translate-x-1/2 rounded-full bg-surface p-3 text-pramuka-700 shadow-md"><Compass size={24} /></span>
           <div className="text-sm font-semibold">{ajakan.judul}</div>
           <p className="mb-3 text-xs text-white/80">{ajakan.teks}</p>
-          <Link href={ajakan.href} className="block rounded-full bg-white py-2 text-sm font-semibold text-pramuka-800 hover:bg-pramuka-50">{ajakan.tombol}</Link>
+          <Link href={ajakan.href} className="block rounded-full bg-surface py-2 text-sm font-semibold text-pramuka-800 hover:bg-pramuka-50">{ajakan.tombol}</Link>
         </div>
         <button type="button" className="btn-soft mt-3 w-full" onClick={onLogout}><LogOut size={16} /> Keluar</button>
       </div>

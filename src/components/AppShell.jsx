@@ -37,13 +37,13 @@ export default function AppShell({ role, menu, children }) {
   return (
     <div className="min-h-screen">
       <Sidebar role={role} menu={menu} path={path} sekolah={sekolah} onLogout={keluar} />
-      <main className="pb-28 md:ml-60 md:px-6 md:pb-10 md:pt-5">
-        <div className="mx-auto max-w-6xl">
-          <Topbar role={role} menu={menu} path={path} sesi={sesi} sekolah={sekolah} zona={zona} />
-          <div className="px-4 md:px-0">{children}</div>
+      <main className="pb-28 lg:ml-60 lg:px-6 lg:pb-10 lg:pt-5">
+        <div className={`mx-auto ${role === 'admin' ? 'max-w-[960px]' : 'max-w-[720px]'} lg:max-w-6xl`}>
+          <Topbar role={role} menu={menu} path={path} sesi={sesi} sekolah={sekolah} zona={zona} onLogout={keluar} />
+          <div className="px-4 lg:px-0">{children}</div>
         </div>
       </main>
-      <BottomNav menu={menu} path={path} onLogout={keluar} />
+      <BottomNav role={role} menu={menu} path={path} onLogout={keluar} />
     </div>
   );
 }

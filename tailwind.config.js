@@ -1,13 +1,15 @@
 /** @type {import('tailwindcss').Config} */
+// Warna memakai variabel CSS (lihat globals.css) agar tema terang/gelap bisa berganti
+const v = (n) => `rgb(var(--c-${n}) / <alpha-value>)`;
 module.exports = {
   content: ['./src/**/*.{js,jsx}'],
   theme: {
     extend: {
       fontFamily: { sans: ['Poppins', 'ui-sans-serif', 'system-ui', 'sans-serif'] },
       colors: {
-        pramuka: { 50: '#f6ede2', 100: '#f1e8d8', 200: '#e2ceb3', 500: '#a0703f', 600: '#8b5a2b', 700: '#7a4a21', 800: '#4e2e14' },
-        canvas: '#f1e8d8', gold: '#e9a23b', scarf: '#c62828',
-        heading: '#2b2118', body: '#4a3f35', muted: '#756758', line: '#eae1d3',
+        pramuka: { 50: v('p50'), 100: v('p100'), 200: v('p200'), 500: v('p500'), 600: v('p600'), 700: v('p700'), 800: v('p800') },
+        canvas: v('canvas'), baris: v('baris'), garis2: v('garis2'), tbaris: v('tbaris'), surface: v('surface'), gold: '#e9a23b', scarf: '#c62828',
+        heading: v('heading'), body: v('body'), muted: v('muted'), line: v('line'),
       },
     },
   },

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { STATUS, LABEL } from '@/lib/utils';
 import { Empty } from './ui';
 
-export const WARNA_STATUS = { hadir: '#3f8f4a', izin: '#2f86c1', sakit: '#e9a23b', alpa: '#c62828' };
+export const WARNA_STATUS = { hadir: 'var(--st-hadir)', izin: 'var(--st-izin)', sakit: 'var(--st-sakit)', alpa: 'var(--st-alpa)' };
 
 export function Donat({ data }) {
   const [pilih, setPilih] = useState(null);
@@ -29,8 +29,8 @@ export function Donat({ data }) {
               className="cursor-pointer transition-all" onMouseEnter={() => setPilih(b.s)} onMouseLeave={() => setPilih(null)} onClick={() => setPilih(b.s)} />
           ))}
         </g>
-        <text x="90" y="90" textAnchor="middle" fontSize="26" fontWeight="600" fill="#2b2118">{pct(tengah)}%</text>
-        <text x="90" y="110" textAnchor="middle" fontSize="12" fill="#756758">{LABEL[tengah]}</text>
+        <text x="90" y="90" textAnchor="middle" fontSize="26" fontWeight="600" className="fill-heading">{pct(tengah)}%</text>
+        <text x="90" y="110" textAnchor="middle" fontSize="12" className="fill-muted">{LABEL[tengah]}</text>
       </svg>
       <ul className="min-w-36 space-y-2">
         {STATUS.map((s) => (
@@ -89,16 +89,16 @@ export function GrafikGaris({ label, seri }) {
       <svg width={w} height={H} className="block max-w-full" role="img" aria-label={seri.map((s) => s.nama).join(' dan ')} onMouseLeave={() => setAktif(null)}>
         {[0, 25, 50, 75, 100].map((v) => (
           <g key={v}>
-            <line x1={kiri} x2={w - kanan} y1={y(v)} y2={y(v)} stroke="#eae1d3" />
-            <text x={kiri - 8} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#756758">{v}%</text>
+            <line x1={kiri} x2={w - kanan} y1={y(v)} y2={y(v)} className="stroke-line" />
+            <text x={kiri - 8} y={y(v) + 4} textAnchor="end" fontSize="11" className="fill-muted">{v}%</text>
           </g>
         ))}
-        {label.map((l, i) => (i % lompat === 0 ? <text key={`${l}${i}`} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" fill="#756758">{l}</text> : null))}
-        {aktif != null && <line x1={x(aktif)} x2={x(aktif)} y1={atas} y2={H - bawah} stroke="#a0703f" strokeDasharray="3 3" />}
+        {label.map((l, i) => (i % lompat === 0 ? <text key={`${l}${i}`} x={x(i)} y={H - 6} textAnchor="middle" fontSize="11" className="fill-muted">{l}</text> : null))}
+        {aktif != null && <line x1={x(aktif)} x2={x(aktif)} y1={atas} y2={H - bawah} stroke="var(--seri-garis)" strokeDasharray="3 3" />}
         {seri.map((s) => (
           <g key={s.nama}>
             <path d={jalur(s.data)} fill="none" stroke={s.warna} strokeWidth={s.putus ? 2 : 3} strokeDasharray={s.putus ? '6 5' : undefined} strokeLinecap="round" />
-            {s.data.map((v, i) => (v == null ? null : <circle key={i} cx={x(i)} cy={y(v)} r={aktif === i ? 5 : 3} fill="#fff" stroke={s.warna} strokeWidth="2" />))}
+            {s.data.map((v, i) => (v == null ? null : <circle key={i} cx={x(i)} cy={y(v)} r={aktif === i ? 5 : 3} className="fill-surface" stroke={s.warna} strokeWidth="2" />))}
           </g>
         ))}
         {label.map((l, i) => <rect key={`h${i}`} x={kiri + lebar * i} y="0" width={lebar} height={H} fill="transparent" onMouseEnter={() => setAktif(i)} onClick={() => setAktif(i)} />)}

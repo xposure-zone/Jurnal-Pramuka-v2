@@ -52,8 +52,8 @@ export function Pesan({ pesan }) {
 }
 export const Loading = () => (
   <div className="animate-pulse space-y-4 py-2" role="progressbar" aria-label="Memuat">
-    <div className="grid grid-cols-2 gap-4"><div className="h-24 rounded-2xl bg-white/70" /><div className="h-24 rounded-2xl bg-white/70" /></div>
-    <div className="h-48 rounded-2xl bg-white/70" />
+    <div className="grid grid-cols-2 gap-4"><div className="h-24 rounded-2xl bg-surface/70" /><div className="h-24 rounded-2xl bg-surface/70" /></div>
+    <div className="h-48 rounded-2xl bg-surface/70" />
   </div>
 );
 export const Empty = ({ teks = 'Belum ada data' }) => (
@@ -132,7 +132,7 @@ export function Modal({ title, onClose, children }) {
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-stone-900/40 sm:items-center sm:p-4">
-      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-4 shadow-xl sm:rounded-2xl">
+      <div role="dialog" aria-modal="true" aria-label={title} className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-surface p-4 shadow-xl sm:rounded-2xl">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="font-bold">{title}</h3>
           <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-lg p-1 hover:bg-pramuka-50"><X size={20} /></button>

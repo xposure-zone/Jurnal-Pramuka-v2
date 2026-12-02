@@ -16,7 +16,7 @@ export default function Komentar({ komentar, zona, onKirim, onHapus }) {
     if (await jalankan(() => onKirim(isi.trim(), balas?.id || null))) { setIsi(''); setBalas(null); }
   }
   const butir = (k, anak) => (
-    <div key={k.id} className={`rounded-xl border border-line bg-white p-3 ${anak ? 'ml-6' : ''}`}>
+    <div key={k.id} className={`rounded-xl border border-line bg-surface p-3 ${anak ? 'ml-6' : ''}`}>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <strong className="text-heading">{k.penulis || 'Pengguna'}</strong>
         {k.dari_admin && <Badge>Admin</Badge>}

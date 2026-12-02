@@ -8,17 +8,17 @@ import Avatar from './Avatar';
 export function Sapaan({ nama, today, zona, periode, onPeriode }) {
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="hidden items-center gap-4 md:flex">
+      <div className="hidden items-center gap-4 lg:flex">
         <Avatar nama={nama} className="h-14 w-14 text-lg" />
         <div>
           <h1 className="text-[28px] leading-tight text-muted">{sapaan(zona)}, <span className="font-semibold text-heading">{nama}</span></h1>
           <p className="text-sm text-muted">{fmtTanggal(today)}</p>
         </div>
       </div>
-      <div className="grid w-full grid-cols-3 gap-2 md:flex md:w-auto" role="group" aria-label="Periode data">
+      <div className="grid w-full grid-cols-3 gap-2 lg:flex lg:w-auto" role="group" aria-label="Periode data">
         {PERIODE.map((p) => (
           <button key={p.id} type="button" aria-pressed={periode === p.id} onClick={() => onPeriode(p.id)}
-            className={`rounded-lg px-4 py-2 text-xs font-medium shadow-sm transition ${periode === p.id ? 'bg-pramuka-700 text-white' : 'bg-white text-body hover:bg-pramuka-50'}`}>{p.label}</button>
+            className={`rounded-lg px-4 py-2 text-xs font-medium shadow-sm transition ${periode === p.id ? 'bg-pramuka-700 text-white' : 'bg-surface text-body hover:bg-pramuka-50'}`}>{p.label}</button>
         ))}
       </div>
     </div>

@@ -1,8 +1,9 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { MapPin, Users, NotebookPen, BookOpen, UserCheck, FileClock, CalendarOff, LogIn } from 'lucide-react';
+import { CalendarClock, MapPin, UserCheck, NotebookPen, FileClock, CalendarOff, LogIn, Percent } from 'lucide-react';
 import usePembina from '@/components/usePembina';
+import useSekolah from '@/lib/useSekolah';
 import { useData, Muat, Card, Badge, Empty } from '@/components/ui';
 import { Sapaan, KartuAngka, LihatSemua } from '@/components/Dashboard';
 import { Donat, GrafikGaris } from '@/components/Grafik';
@@ -10,14 +11,8 @@ import { pembinaApi } from '@/lib/pembinaApi';
 import { statusJurnal, jadwalBerlaku } from '@/lib/rekap';
 import { statusCeklok, keMenit } from '@/lib/jendela';
 import { PERIODE, rentangPeriode, ringkasPeriode, tren } from '@/lib/dashboard';
+import FeedMateri from '@/components/Postingan';
 import { fmtTanggal, fmtJam, jamSekarang, tambahHari, LABEL } from '@/lib/utils';
-
-const PINTASAN = [
-  { href: '/pembina/ceklok', label: 'Ceklok', icon: MapPin, warna: 'bg-pramuka-700 text-white' },
-  { href: '/pembina/absen-siswa', label: 'Absen', icon: Users, warna: 'bg-[#2e7d32] text-white' },
-  { href: '/pembina/jurnal', label: 'Jurnal', icon: NotebookPen, warna: 'bg-gold text-heading' },
-  { href: '/pembina/materi', label: 'Materi', icon: BookOpen, warna: 'bg-[#1d6fa5] text-white' },
-];
 
 function jadwalBerikut(d) {
   const jam = jamSekarang(d.zona);
@@ -33,6 +28,7 @@ function jadwalBerikut(d) {
 
 export default function Beranda() {
   const state = usePembina();
+  const { nama: sekolah } = useSekolah();
   const materi = useData(() => pembinaApi('pembina_materi'));
   const [periode, setPeriode] = useState('bulan');
   return (
@@ -51,6 +47,7 @@ export default function Beranda() {
         const hariIniJadwal = d.jadwal.filter((j) => jadwalBerlaku(j, d.today, d.libur));
         const belum = statusJurnal(d.jadwal, d.libur, d.pertemuan, d.jurnal, tambahHari(d.today, -30), d.today, d.zona).filter((s) => !s.terisi).reverse();
         const berikut = jadwalBerikut(d);
+        const pertama = hariIniJadwal.filter((j) => j.jam_mulai.slice(0, 5) > jamSekarang(d.zona)).sort((x, y) => x.jam_mulai.localeCompare(y.jam_mulai))[0];
         const w = statusCeklok(d, d.today, keMenit(jamSekarang(d.zona)));
         const bisaCeklok = absen ? !!absen.jam_datang && !absen.jam_pulang && !!w.pulang?.boleh : !!w.datang?.boleh;
         return (
@@ -68,14 +65,46 @@ export default function Beranda() {
                 </Link>
               </div>
             </section>
-            <nav aria-label="Pintasan" className="card mb-4 grid grid-cols-4 gap-2 p-3 md:hidden">
-              {PINTASAN.map(({ href, label, icon: Icon, warna }) => (
-                <Link key={href} href={href} className="flex flex-col items-center gap-1 text-xs font-medium text-body">
-                  <span className={`flex h-12 w-12 items-center justify-center rounded-2xl ${warna}`}><Icon size={21} /></span>{label}
-                </Link>
-              ))}
-            </nav>
             <Sapaan nama={d.profil.nama} today={d.today} zona={d.zona} periode={periode} onPeriode={setPeriode} />
+            <div className="lg:hidden">
+              <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+                {[
+                  { ikon: CalendarClock, nilai: hariIniJadwal.length, label: 'Jadwal hari ini', href: '/pembina/absen-siswa' },
+                  { ikon: MapPin, nilai: hadir, label: 'Hari hadir', href: '/pembina/riwayat' },
+                  { ikon: Percent, nilai: kini.persenHadir == null ? '-' : `${kini.persenHadir}%`, label: 'Presensi siswa', href: '/pembina/absen-siswa' },
+                  { ikon: NotebookPen, nilai: `${kini.jurnalTerisi}/${kini.jurnalTerisi + kini.jurnalTertunda}`, label: 'Jurnal terisi', href: '/pembina/jurnal', merah: kini.jurnalTertunda > 0 },
+                ].map(({ ikon: Ikon, nilai, label, href, merah }) => (
+                  <Link key={label} href={href} className="card relative block overflow-hidden !bg-pramuka-50 p-4 transition active:scale-[0.97]">
+                    <Ikon aria-hidden="true" size={56} className="absolute -bottom-2 -right-2 text-heading opacity-[0.07]" />
+                    <div className={`whitespace-nowrap text-[28px] font-semibold leading-tight ${merah ? 'text-red-700' : 'text-heading'}`}>{nilai}</div>
+                    <div className="text-xs text-muted">{label}</div>
+                  </Link>
+                ))}
+              </div>
+              <h2 className="mb-2 text-lg font-semibold text-heading">Jadwal hari ini</h2>
+              <div className="card mb-5 divide-y divide-line">
+                {hariIniJadwal.length ? hariIniJadwal.slice().sort((x, y) => x.jam_mulai.localeCompare(y.jam_mulai)).map((j) => {
+                  const kini_ = jamSekarang(d.zona);
+                  const status = j.jam_selesai.slice(0, 5) <= kini_ ? 'Selesai' : j.jam_mulai.slice(0, 5) <= kini_ ? 'Berlangsung' : (j === pertama ? 'Berikutnya' : 'Nanti');
+                  const gaya = { Berlangsung: 'bg-[#e8f3e9] text-[#256a29]', Berikutnya: 'bg-gold text-[#2b2118]', Selesai: 'bg-pramuka-50 text-muted', Nanti: 'bg-pramuka-50 text-body' }[status];
+                  return (
+                    <Link key={j.id} href="/pembina/absen-siswa" className="flex items-center gap-3 p-4">
+                      <div className="w-24 shrink-0 text-sm font-semibold text-heading">{j.jam_mulai.slice(0, 5)}-{j.jam_selesai.slice(0, 5)}</div>
+                      <div className="min-w-0 flex-1 truncate text-sm">{d.rombelMap.get(j.rombel_id)?.nama}</div>
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${gaya}`}>{status}</span>
+                    </Link>
+                  );
+                }) : <Empty teks="Tidak ada jadwal latihan hari ini" />}
+              </div>
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-heading">Postingan</h2>
+                <Link href="/pembina/materi" className="text-xs font-medium text-pramuka-700">Lihat semua</Link>
+              </div>
+              <Muat state={materi}>
+                {(m) => <FeedMateri d={m} reload={materi.reload} sekolah={sekolah} zona={d.zona} batas={3} />}
+              </Muat>
+            </div>
+            <div className="hidden lg:block">
             <div className="mb-4 grid gap-4 xl:grid-cols-2">
               <div className="grid grid-cols-2 gap-3 md:gap-4">
                 <KartuAngka icon={UserCheck} warna="hijau" nilai={hadir} label="Hari hadir" selisih={hadir - hitung(r.dariLalu, r.sampaiLalu, ['hadir'])} ket={ket} />
@@ -88,7 +117,7 @@ export default function Beranda() {
             <div className="grid gap-x-4 lg:grid-cols-3">
               <Card title="Tren kehadiran siswa" className="min-w-0 lg:col-span-2">
                 <p className="-mt-2 mb-3 text-xs text-muted">{ket}</p>
-                <GrafikGaris label={garis.label} seri={[{ nama: 'Kehadiran siswa', data: garis.hadir, warna: '#7a4a21' }]} />
+                <GrafikGaris label={garis.label} seri={[{ nama: 'Kehadiran siswa', data: garis.hadir, warna: 'var(--seri-1)' }]} />
               </Card>
               <div>
                 <div className="card mb-4 p-4">
@@ -125,6 +154,7 @@ export default function Beranda() {
                 )) : <Empty teks="Tidak ada jurnal yang tertunda" />}
                 <LihatSemua href="/pembina/jurnal" teks="Isi jurnal" />
               </Card>
+            </div>
             </div>
           </>
         );

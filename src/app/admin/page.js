@@ -63,7 +63,7 @@ export default function Dashboard() {
               <div className="grid gap-x-4 lg:grid-cols-3">
                 <Card title="Tren latihan" className="min-w-0 lg:col-span-2">
                   <p className="-mt-2 mb-3 text-xs text-muted">{ket}</p>
-                  <GrafikGaris label={garis.label} seri={[{ nama: 'Kehadiran siswa', data: garis.hadir, warna: '#7a4a21' }, { nama: 'Jurnal terisi', data: garis.jurnal, warna: '#c98212', putus: true }]} />
+                  <GrafikGaris label={garis.label} seri={[{ nama: 'Kehadiran siswa', data: garis.hadir, warna: 'var(--seri-1)' }, { nama: 'Jurnal terisi', data: garis.jurnal, warna: 'var(--seri-2)', putus: true }]} />
                 </Card>
                 <div>
                   <div className="card mb-4 p-4">

@@ -40,6 +40,10 @@ export function fmtWaktu(iso, zona = 'Asia/Jakarta') {
   if (!iso) return '-';
   return new Intl.DateTimeFormat('id-ID', { timeZone: zona, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
 }
+export function fmtTgl(iso, zona = 'Asia/Jakarta') {
+  if (!iso) return '-';
+  return new Intl.DateTimeFormat('id-ID', { timeZone: zona, dateStyle: 'medium' }).format(new Date(iso));
+}
 export function jarakMeter(lat1, lng1, lat2, lng2) {
   const r = (d) => (d * Math.PI) / 180;
   const a = Math.sin(r(lat2 - lat1) / 2) ** 2 + Math.cos(r(lat1)) * Math.cos(r(lat2)) * Math.sin(r(lng2 - lng1) / 2) ** 2;

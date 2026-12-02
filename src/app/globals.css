@@ -2,14 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tema: terang (bawaan desktop) dan gelap Pramuka (HP dan tablet, di bawah 1024px) */
+:root {
+  --c-canvas: 241 232 216; --c-surface: 255 255 255; --c-s2: 255 255 255;
+  --c-heading: 43 33 24; --c-body: 74 63 53; --c-muted: 117 103 88; --c-line: 234 225 211;
+  --c-p50: 246 237 226; --c-p100: 241 232 216; --c-p200: 226 206 179;
+  --c-p500: 160 112 63; --c-p600: 139 90 43; --c-p700: 122 74 33; --c-p800: 78 46 20;
+  --c-baris: 242 242 242; --c-garis2: 227 230 234; --c-tbaris: 102 107 122;
+  --seri-1: #7a4a21; --seri-2: #c98212; --seri-garis: #a0703f;
+  --st-hadir: #3f8f4a; --st-izin: #2f86c1; --st-sakit: #e9a23b; --st-alpa: #c62828; --st-mati: #dededa;
+}
+@media (max-width: 1023px) {
+  html[data-tema='gelap'] {
+    color-scheme: dark;
+    --c-canvas: 26 17 10; --c-surface: 42 28 18; --c-s2: 53 38 26;
+    --c-heading: 246 237 226; --c-body: 217 203 184; --c-muted: 168 151 130; --c-line: 74 54 38;
+    --c-p50: 53 38 26; --c-p100: 61 44 30; --c-p200: 90 66 48;
+    --c-p500: 160 112 63; --c-p600: 139 90 43; --c-p700: 139 90 43; --c-p800: 42 28 18;
+    --c-baris: 53 38 26; --c-garis2: 74 54 38; --c-tbaris: 217 203 184;
+    --seri-1: #e9a23b; --seri-2: #5db4f0; --seri-garis: #a89782;
+    --st-hadir: #5fcb6b; --st-izin: #5db4f0; --st-sakit: #f2b14a; --st-alpa: #ff6b6b; --st-mati: #4a3626;
+  }
+}
+
 body { @apply bg-canvas text-body antialiased; }
 
 @layer components {
-  .card { @apply rounded-2xl bg-white shadow-sm; }
-  .input { @apply w-full rounded-xl border border-line bg-white px-3 py-2 text-base text-heading outline-none focus:border-pramuka-500 focus:ring-2 focus:ring-pramuka-200 md:text-sm; }
+  .card { @apply rounded-2xl bg-surface shadow-sm; }
+  .input { @apply w-full rounded-xl border border-line bg-surface px-3 py-2 text-base text-heading outline-none focus:border-pramuka-500 focus:ring-2 focus:ring-pramuka-200 md:text-sm; }
   .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50; }
   .btn-primary { @apply btn bg-pramuka-700 text-white hover:bg-pramuka-800; }
-  .btn-soft { @apply btn border border-line bg-white text-body hover:bg-pramuka-50; }
+  .btn-soft { @apply btn border border-line bg-surface text-body hover:bg-pramuka-50; }
   .btn-danger { @apply btn border border-red-200 bg-red-50 text-red-700 hover:bg-red-100; }
 }
 
@@ -32,3 +55,30 @@ body { @apply bg-canvas text-body antialiased; }
 /* Lingkaran bawah layar pembuka: mengecil di layar pendek agar tidak menimpa tulisan */
 .bulatan-bawah { --d: min(26rem, 62vh); width: var(--d); height: var(--d); left: calc(var(--d) * -0.42); bottom: calc(var(--d) * -0.42); }
 @media (min-width: 768px) { .bulatan-bawah { --d: min(34rem, 62vh); } }
+
+/* Penyesuaian warna tetap untuk tema gelap */
+@media (max-width: 1023px) {
+  html[data-tema='gelap'] body { background: linear-gradient(180deg, #2b1b0f 0, #1a110a 22rem) fixed, #1a110a; }
+  html[data-tema='gelap'] .card { border: 1px solid rgb(var(--c-line)); box-shadow: none; }
+  html[data-tema='gelap'] .input { background-color: rgb(var(--c-s2)); }
+  html[data-tema='gelap'] .text-pramuka-700 { color: #e9a23b; }
+  html[data-tema='gelap'] .btn-primary .text-pramuka-700 { color: inherit; }
+  html[data-tema='gelap'] .bg-red-50, html[data-tema='gelap'] .bg-red-100 { background-color: rgb(255 107 107 / 0.16); }
+  html[data-tema='gelap'] .text-red-700, html[data-tema='gelap'] .text-red-600 { color: #ff8e8e; }
+  html[data-tema='gelap'] .border-red-200 { border-color: rgb(255 107 107 / 0.4); }
+  html[data-tema='gelap'] .bg-emerald-50, html[data-tema='gelap'] .bg-emerald-100, html[data-tema='gelap'] .bg-\[\#e8f3e9\] { background-color: rgb(95 203 107 / 0.16); }
+  html[data-tema='gelap'] .text-emerald-800, html[data-tema='gelap'] .text-\[\#256a29\] { color: #7ddc86; }
+  html[data-tema='gelap'] .border-emerald-200 { border-color: rgb(95 203 107 / 0.4); }
+  html[data-tema='gelap'] .bg-\[\#e6f1f8\] { background-color: rgb(93 180 240 / 0.16); }
+  html[data-tema='gelap'] .text-\[\#17608f\] { color: #7cc4f5; }
+  html[data-tema='gelap'] .bg-\[\#fdf0db\] { background-color: rgb(242 177 74 / 0.16); }
+  html[data-tema='gelap'] .text-\[\#8a4c00\] { color: #f5c168; }
+  html[data-tema='gelap'] .bg-stone-100, html[data-tema='gelap'] .bg-\[\#f2f2f2\] { background-color: rgb(var(--c-s2)); }
+  html[data-tema='gelap'] .text-stone-400, html[data-tema='gelap'] .text-\[\#666b7a\] { color: rgb(var(--c-muted)); }
+  html[data-tema='gelap'] .bg-gold, html[data-tema='gelap'] .bg-heading { color: #2b2118; }
+  html[data-tema='gelap'] .shadow-stone-200 { box-shadow: none; }
+  html[data-tema='gelap'] .text-pramuka-800 { color: rgb(var(--c-body)); }
+  html[data-tema='gelap'] .bg-amber-50 { background-color: rgb(233 162 59 / 0.14); }
+  html[data-tema='gelap'] .border-amber-400, html[data-tema='gelap'] .border-amber-300 { border-color: rgb(233 162 59 / 0.5); }
+  html[data-tema='gelap'] .text-amber-700 { color: #f5c168; }
+}

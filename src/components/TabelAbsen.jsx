@@ -13,7 +13,7 @@ const BENTUK = {
 function Ikon({ status, aktif }) {
   return (
     <svg viewBox="0 0 20 20" className="h-[22px] w-[22px]" aria-hidden="true">
-      <circle cx="10" cy="10" r="10" fill={aktif ? WARNA[status] : '#dededa'} className="transition-colors" />
+      <circle cx="10" cy="10" r="10" fill={aktif ? WARNA[status] : 'var(--st-mati)'} className="transition-colors" />
       <g fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">{BENTUK[status]}</g>
     </svg>
   );
@@ -25,7 +25,7 @@ export default function TabelAbsen({ siswa, isi, onUbah }) {
       <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-body" aria-label="Keterangan ikon">
         {STATUS.map((s) => <li key={s} className="flex items-center gap-1.5"><Ikon status={s} aktif />{LABEL[s]}</li>)}
       </ul>
-      <div className="overflow-hidden rounded-t-xl border-b border-[#e3e6ea]">
+      <div className="overflow-hidden rounded-t-xl border-b border-garis2">
         <table className="w-full text-left text-sm">
           <thead className="bg-[#02579a] text-white">
             <tr>
@@ -38,7 +38,7 @@ export default function TabelAbsen({ siswa, isi, onUbah }) {
             {siswa.map((s) => {
               const { status, keterangan } = isi[s.id];
               return (
-                <tr key={s.id} className="border-t border-[#e3e6ea] text-[#666b7a] odd:bg-[#f2f2f2] even:bg-white">
+                <tr key={s.id} className="border-t border-garis2 text-tbaris odd:bg-baris even:bg-surface">
                   <td className="hidden px-3 py-2 sm:table-cell">{s.nis}</td>
                   <td className="px-3 py-2">
                     <div className="uppercase">{s.nama}</div>
