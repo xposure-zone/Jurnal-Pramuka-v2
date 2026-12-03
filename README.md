@@ -91,6 +91,11 @@ Unduh template dari tombol Impor. Format sel tanggal: `YYYY-MM-DD`, `DD/MM/YYYY`
 - Materi dari admin tampil sebagai kartu **Postingan**. Ketuk kartu untuk membuka detail layar penuh (deskripsi, file atau tautan, komentar). Materi berumur kurang dari 3 hari bertanda **Baru**. Tidak ada perubahan database untuk fitur ini.
 - File: `src/components/Postingan.jsx` (kartu dan detail), `src/components/Tema.jsx` (tombol tema), `BottomNav.jsx`, `Topbar.jsx`.
 
+## Halaman Jurnal pembina
+- Panel **Belum isi jurnal** (sesi 60 hari terakhir yang belum dijurnal), filter rombel dan periode, lalu kartu jurnal dengan tag **MT** (materi), **KG** (kegiatan), **KD** (kendala), **TL** (tindak lanjut).
+- Chip **Hadir/Sakit/Izin/Alpa** di kartu bisa diketuk untuk melihat nama siswanya (chip 0 tidak bisa diketuk). Komponen: `src/components/ChipKehadiran.jsx`.
+- Tombol **+** atau **Isi ›** membuka formulir layar penuh. Jurnal hanya bisa diubah, tidak ada hapus. Tidak ada perubahan database.
+
 ## Layar pembuka dan login
 - Alur: layar pembuka (2,8 detik, bisa diketuk untuk melewati) > Selamat Datang > Masuk. Pengguna yang sudah login langsung ke dashboard setelah layar pembuka.
 - Satu form untuk semua: isian yang memuat `@` diperlakukan sebagai email admin, selain itu username pembina. Karena itu username pembina tidak boleh memuat `@` atau spasi (diperiksa di aplikasi).
