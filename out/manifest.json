@@ -1,0 +1,14 @@
+{
+  "name": "Jurnal Pembina Pramuka",
+  "short_name": "Jurnal Pembina",
+  "description": "Ceklok pembina, presensi siswa per rombel, jurnal, rekap, dan materi.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#4e2e14",
+  "icons": [
+    { "src": "/ikon-putih-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/ikon-putih-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
