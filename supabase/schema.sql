@@ -296,7 +296,17 @@ begin
   select (now() at time zone zona_waktu)::date into v_hari_ini from pengaturan where id = 1;
   select jsonb_build_object(
     'profil', (select jsonb_build_object('id',id,'nama',nama,'username',username,'no_hp',no_hp) from pembina where id = v),
-    'pengaturan', (select to_jsonb(g) from pengaturan g where id = 1),
+    'pengaturan', (
+        select jsonb_build_object(
+          'zona_waktu', g.zona_waktu,
+          'radius_meter', g.radius_meter,
+          'ceklok_buka_menit', g.ceklok_buka_menit,
+          'ceklok_pulang_awal_menit', g.ceklok_pulang_awal_menit,
+          'ceklok_batas_pulang_menit', g.ceklok_batas_pulang_menit
+        )
+        from pengaturan g
+        where g.id = 1
+      ),
     'jadwal', coalesce((select jsonb_agg(to_jsonb(j)) from jadwal j where pembina_id = v), '[]'),
     'rombel', coalesce((select jsonb_agg(to_jsonb(x)) from rombel x where
         id in (select rombel_id from jadwal where pembina_id = v)
