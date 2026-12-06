@@ -19,6 +19,22 @@ export const db = {
       if (data.length < ukuran) return hasil;
     }
   },
+  // Log audit, dibaca per halaman (terbaru dulu). sebelum = id terakhir dari halaman sebelumnya.
+  async listLog({ tabel = '', dari = '', sampai = '', sebelum = null, batas = 50 } = {}) {
+    const awal = dari ? new Date(`${dari}T00:00:00`).toISOString() : '';
+    const akhir = sampai ? new Date(`${sampai}T23:59:59.999`).toISOString() : '';
+    if (process.env.NEXT_PUBLIC_IS_PREVIEW === 'true') {
+      const { mem } = await import('./previewStore');
+      return mem.audit_log.filter((r) => (!tabel || r.tabel === tabel) && (!awal || r.waktu >= awal) && (!akhir || r.waktu <= akhir) && (sebelum == null || r.id < sebelum))
+        .sort((a, b) => b.id - a.id).slice(0, batas);
+    }
+    let q = getSupabase().from('audit_log').select('*').order('id', { ascending: false }).limit(batas);
+    if (tabel) q = q.eq('tabel', tabel);
+    if (awal) q = q.gte('waktu', awal);
+    if (akhir) q = q.lte('waktu', akhir);
+    if (sebelum != null) q = q.lt('id', sebelum);
+    return cek(await q);
+  },
   // Ambil baris dengan kolom bernilai salah satu dari values (dipecah agar URL tidak terlalu panjang)
   async listIn(table, kolom, values) {
     const hasil = [];

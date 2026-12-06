@@ -8,19 +8,6 @@ import { jamSekarang } from './utils';
 // Khusus preview: jam tiruan (menit sejak 00:00) agar ceklok bisa dicoba kapan saja
 let menitSimulasi = null;
 export function setSimulasiMenit(m) { menitSimulasi = m; }
-export function lokasiSimulasi(mode) {
-  const g = mem.pengaturan[0];
-
-  if (g.latitude == null || g.longitude == null) {
-    gagal('Admin belum mengatur titik lokasi');
-  }
-
-  return {
-    lat: g.latitude + (mode === 'dalam' ? 0 : 0.02),
-    lng: g.longitude,
-    akurasi: 10,
-  };
-}
 
 const gagal = (m) => { throw new Error(m); };
 
@@ -42,7 +29,7 @@ function pertemuanUntuk(pid, jadwalId, tanggal) {
 const fungsi = {
   pembina_login({ p_username, p_password }) {
     const p = mem.pembina.find((x) => x.username === p_username.trim().toLowerCase() && x.password === p_password && x.aktif);
-    return p ? { ok: true, token: `preview-${p.id}`, id: p.id, nama: p.nama } : { ok: false, pesan: 'Username atau password salah' };
+    return p ? { ok: true, token: `preview-${p.id}`, id: p.id, nama: p.nama } : { ok: false, pesan: 'Username atau password salah. Akun dikunci 15 menit setelah 5 kali salah.' };
   },
   pembina_logout() { return null; },
   pembina_data({ p_token }) {
@@ -57,16 +44,7 @@ const fungsi = {
     const rids = new Set([...jadwal, ...pertemuan].map((x) => x.rombel_id));
     return structuredClone({
       profil: { id: me.id, nama: me.nama, username: me.username, no_hp: me.no_hp },
-      pengaturan: {
-        zona_waktu: mem.pengaturan[0].zona_waktu,
-        radius_meter: mem.pengaturan[0].radius_meter,
-        ceklok_buka_menit: mem.pengaturan[0].ceklok_buka_menit,
-        ceklok_pulang_awal_menit: mem.pengaturan[0].ceklok_pulang_awal_menit,
-        ceklok_batas_pulang_menit: mem.pengaturan[0].ceklok_batas_pulang_menit,
-        lokasi_diatur:
-          mem.pengaturan[0].latitude != null &&
-          mem.pengaturan[0].longitude != null,
-      },  
+      pengaturan: mem.pengaturan[0], jadwal,
       rombel: mem.rombel.filter((r) => rids.has(r.id)),
       siswa: mem.siswa.filter((s) => aktif.has(s.rombel_id) || lama.has(s.id)).sort((a, b) => a.nama.localeCompare(b.nama)),
       libur: mem.libur,

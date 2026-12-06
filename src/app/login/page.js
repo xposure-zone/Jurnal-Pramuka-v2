@@ -11,7 +11,7 @@ import useSekolah from '@/lib/useSekolah';
 // Mode preview: sisakan ruang untuk banner di atas
 const TINGGI = process.env.NEXT_PUBLIC_IS_PREVIEW === 'true' ? 'min-h-[calc(100dvh-2.5rem)]' : 'min-h-[100dvh]';
 
-const ISIAN = 'w-full rounded-full border border-transparent bg-stone-100 py-3.5 pl-12 text-base text-heading outline-none transition focus:border-pramuka-500 focus:bg-white focus:ring-2 focus:ring-pramuka-200 md:text-sm';
+const ISIAN = 'w-full rounded-full border border-transparent bg-stone-100 py-3.5 pl-12 text-base text-heading outline-none transition focus:border-pramuka-500 focus:bg-surface focus:ring-2 focus:ring-pramuka-200 md:text-sm';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,22 +35,22 @@ export default function LoginPage() {
   }
 
   return (
-    <main className={`flex ${TINGGI} justify-center bg-white md:items-center md:bg-canvas md:p-6`}>
-      <div className="flex w-full flex-col bg-white md:min-h-[36rem] md:max-w-4xl md:flex-row md:overflow-hidden md:rounded-[2rem] md:shadow-xl">
+    <main className={`flex ${TINGGI} justify-center bg-surface md:items-center md:bg-canvas md:p-6`}>
+      <div className="flex w-full flex-col bg-surface md:min-h-[36rem] md:max-w-4xl md:flex-row md:overflow-hidden md:rounded-[2rem] md:shadow-xl">
         <div className="hidden flex-1 items-center justify-center p-8 md:flex"><Logo sekolah={sekolah} /></div>
 
         <div className="flex flex-1 flex-col bg-pramuka-700 md:w-[52%] md:flex-none">
           <header className="relative overflow-hidden px-7 pb-16 pt-5 text-white">
-            <span className="absolute -right-10 top-14 h-28 w-28 rounded-full bg-white/10" />
+            <span className="absolute -right-10 top-14 h-28 w-28 rounded-full bg-surface/10" />
             <div className="relative flex items-center justify-between">
-              <button type="button" aria-label="Kembali" onClick={() => router.push('/')} className="-ml-2 rounded-full p-2 hover:bg-white/10"><ArrowLeft size={22} /></button>
-              <button type="button" onClick={() => setDialog('panduan')} className="rounded-full px-2 py-1 text-sm font-semibold hover:bg-white/10">Panduan</button>
+              <button type="button" aria-label="Kembali" onClick={() => router.push('/')} className="-ml-2 rounded-full p-2 hover:bg-surface/10"><ArrowLeft size={22} /></button>
+              <button type="button" onClick={() => setDialog('panduan')} className="rounded-full px-2 py-1 text-sm font-semibold hover:bg-surface/10">Panduan</button>
             </div>
             <h1 className="relative mt-6 text-3xl font-bold">Masuk</h1>
             <p className="relative mt-2 text-sm text-white/85">Satu pintu masuk untuk pembina dan admin{sekolah ? ` ${sekolah}` : ''}.</p>
           </header>
 
-          <section className="panel-naik -mt-8 flex-1 rounded-t-[2rem] bg-white px-7 pb-8 pt-8">
+          <section className="panel-naik -mt-8 flex-1 rounded-t-[2rem] bg-surface px-7 pb-8 pt-8">
             <Pesan pesan={pesan || (error ? { ok: false, teks: error } : null)} />
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); masuk(akun, password); }}>
               <label className="relative block">

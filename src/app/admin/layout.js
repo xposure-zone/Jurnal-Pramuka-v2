@@ -1,5 +1,5 @@
 'use client';
-import { LayoutDashboard, UserCog, School, Users, CalendarDays, BookOpen, ClipboardCheck, ClipboardList, NotebookText, Settings } from 'lucide-react';
+import { LayoutDashboard, UserCog, School, Users, CalendarDays, BookOpen, ClipboardCheck, ClipboardList, NotebookText, Settings, History } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 
 const menu = [
@@ -13,6 +13,7 @@ const menu = [
   { href: '/admin/siswa', label: 'Data Siswa', icon: Users },
   { href: '/admin/jadwal', label: 'Jadwal & Libur', icon: CalendarDays },
   { href: '/admin/pengaturan', label: 'Pengaturan', icon: Settings },
+  { href: '/admin/log', label: 'Log Aktivitas', icon: History },
 ];
 
 export default function Layout({ children }) {

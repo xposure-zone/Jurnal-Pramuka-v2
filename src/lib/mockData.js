@@ -22,6 +22,11 @@ export const mockData = {
   ],
   jurnal: [{ id: 'jr1', pertemuan_id: 'pt1', materi_latihan: 'Simpul dasar', kegiatan: 'Praktik simpul mati dan simpul pangkal.', kendala: '', tindak_lanjut: '' }],
   materi: [{ id: 'mt1', judul: 'Panduan latihan mingguan', deskripsi: 'Contoh materi dari admin.', tautan: 'https://www.youtube.com/', file_path: null, file_nama: null, admin_id: 'adm1', dibuat_pada: `${lalu}T02:00:00Z` }],
+  audit_log: [
+    { id: 3, waktu: `${lalu}T09:10:00Z`, aktor_tipe: 'pembina', aktor_id: 'pb1', aktor_nama: 'Kak Contoh', tabel: 'jurnal', aksi: 'INSERT', baris_id: 'jr1', konteks: `VII-A • ${lalu}`, lama: null, baru: { materi_latihan: 'Simpul dasar', kegiatan: 'Praktik simpul mati dan simpul pangkal.' } },
+    { id: 2, waktu: `${lalu}T09:05:00Z`, aktor_tipe: 'pembina', aktor_id: 'pb1', aktor_nama: 'Kak Contoh', tabel: 'absen_siswa', aksi: 'INSERT', baris_id: 'as2', konteks: `Siswa Dua • ${lalu}`, lama: null, baru: { status: 'izin', keterangan: 'Acara keluarga' } },
+    { id: 1, waktu: `${lalu}T02:00:00Z`, aktor_tipe: 'admin', aktor_id: 'adm1', aktor_nama: 'Admin Contoh', tabel: 'siswa', aksi: 'UPDATE', baris_id: 's2', konteks: 'Siswa Dua', lama: { nama: 'Siswa Dua', aktif: true }, baru: { nama: 'Siswa Dua', aktif: true, nis: '1002' } },
+  ],
   komentar_materi: [{ id: 'km1', materi_id: 'mt1', pembina_id: 'pb1', admin_id: null, parent_id: null, isi: 'Terima kasih, Kak.', dibuat_pada: `${lalu}T03:00:00Z` }],
   pengaturan: [{ id: 1, nama_sekolah: '', latitude: -6.2, longitude: 106.816666, radius_meter: 100, ceklok_buka_menit: 30, ceklok_pulang_awal_menit: 0, ceklok_batas_pulang_menit: 120, tahun_ajaran: '2026/2027', zona_waktu: 'Asia/Jakarta' }],
 };

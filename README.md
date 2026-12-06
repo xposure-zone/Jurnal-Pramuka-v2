@@ -1,6 +1,6 @@
 # Jurnal Pembina Pramuka
 
-PWA: Next.js (App Router), Tailwind CSS, Supabase, Vercel.
+PWA: Next.js (App Router), Tailwind CSS, Supabase, Cloudflare Pages.
 
 ## 1. Uji lokal (Mode Preview)
 Perlu Node.js 20 atau lebih baru. Buka folder ini di VSCode, lalu di terminal:
@@ -44,15 +44,22 @@ Hentikan server lalu jalankan lagi `npm run dev`. Jangan pernah memakai kunci `s
 
 Tanpa jadwal, pembina tidak melihat rombel apa pun. Untuk mengisi data tanggal lampau, mundurkan "Berlaku mulai" pada jadwal.
 
-## 5. Deploy ke Vercel
-1. `npm run build` untuk memastikan build berhasil.
-2. Push ke GitHub (`.env.local` sudah diabaikan oleh `.gitignore`), lalu Import di Vercel.
-3. Isi Environment Variables: `NEXT_PUBLIC_IS_PREVIEW=false`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-4. Deploy. Bila variabel diubah, lakukan Redeploy.
+## 5. Deploy ke Cloudflare (Pages)
+Aplikasi ini diekspor sebagai situs statis (`output: 'export'` di `next.config.mjs`), jadi tidak butuh adapter atau server.
+1. `npm run build` untuk memastikan build berhasil. Hasilnya ada di folder `out/`.
+2. Push ke GitHub (`.env.local` sudah diabaikan oleh `.gitignore`).
+3. Di dashboard Cloudflare: **Workers & Pages > Create > Pages > Connect to Git**, pilih repositori.
+4. Pengaturan build: Framework preset **Next.js (Static HTML Export)**, Build command `npm run build`, Build output directory `out`.
+5. Environment variables (isi untuk **Production**, karena nilainya ditanam saat build): `NEXT_PUBLIC_IS_PREVIEW=false`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, dan `NODE_VERSION=20`.
+6. Deploy. Bila variabel diubah, jalankan ulang build (Retry deployment).
+7. Di Supabase, isi **Authentication > URL Configuration > Site URL** dengan alamat Cloudflare Anda (`https://nama.pages.dev` atau domain sendiri).
 
-**Pasang di HP:** buka alamat Vercel. Android (Chrome): menu > Tambahkan ke layar utama. iPhone (Safari): Bagikan > Add to Home Screen. Aplikasi memerlukan internet (tidak ada mode offline).
+Alternatif tanpa Git: `npm run build`, lalu `npx wrangler pages deploy out`.
+`public/_headers` menambahkan header keamanan dasar. Domain sendiri diatur di tab **Custom domains** proyek Pages.
 
-**GPS di HP** hanya berfungsi lewat HTTPS (Vercel) atau `localhost`. Alamat `http://192.168.x.x:3000` akan ditolak browser.
+**Pasang di HP:** buka alamat Cloudflare. Android (Chrome): menu > Tambahkan ke layar utama. iPhone (Safari): Bagikan > Add to Home Screen. Aplikasi memerlukan internet (tidak ada mode offline).
+
+**GPS di HP** hanya berfungsi lewat HTTPS (Cloudflare menyediakannya otomatis) atau `localhost`. Alamat `http://192.168.x.x:3000` akan ditolak browser.
 
 ## Impor dan ekspor
 | Menu | Impor (.xlsx) | Ekspor |
@@ -95,6 +102,19 @@ Unduh template dari tombol Impor. Format sel tanggal: `YYYY-MM-DD`, `DD/MM/YYYY`
 - Panel **Belum isi jurnal** (sesi 60 hari terakhir yang belum dijurnal), filter rombel dan periode, lalu kartu jurnal dengan tag **MT** (materi), **KG** (kegiatan), **KD** (kendala), **TL** (tindak lanjut).
 - Chip **Hadir/Sakit/Izin/Alpa** di kartu bisa diketuk untuk melihat nama siswanya (chip 0 tidak bisa diketuk). Komponen: `src/components/ChipKehadiran.jsx`.
 - Tombol **+** atau **Isi ›** membuka formulir layar penuh. Jurnal hanya bisa diubah, tidak ada hapus. Tidak ada perubahan database.
+
+## Keamanan dan log audit
+**Setelah memperbarui file, jalankan ulang seluruh `supabase/schema.sql` di SQL Editor** (aman diulang, data tidak berubah).
+- **Log Aktivitas** (menu admin): mencatat siapa, kapan, apa yang berubah (nilai lama dan baru) pada pembina, rombel, siswa, jadwal, libur, absen, jurnal, materi, komentar, dan pengaturan. Log hanya bisa ditambah. Tidak bisa diubah atau dihapus lewat aplikasi, bahkan oleh admin. Hash password dan hitungan gagal login tidak dicatat. Log disimpan selamanya.
+- Login pembina: pesan gagal selalu sama dan waktu responsnya disamakan, sehingga username tidak bisa ditebak. Akun dikunci 15 menit setelah 5 kali salah.
+- Batas panjang teks di database (jurnal 5000 karakter, keterangan 500, dan seterusnya) serta maksimal 500 siswa per simpan absen. Data lama yang melebihi batas tetap ada, tetapi harus dipersingkat bila ingin diubah.
+- Fungsi `is_admin` dan trigger tidak lagi bisa dipanggil tanpa login.
+
+**Pengaturan Supabase yang perlu Anda lakukan sendiri (tidak bisa lewat kode):**
+1. Authentication > Providers > Email: matikan **Allow new users to sign up**. Buat akun admin lewat Users > Add user.
+2. Aktifkan **Leaked password protection** bila tersedia di paket Anda.
+3. Jangan pernah menaruh `service_role key` di kode atau di variabel `NEXT_PUBLIC_*`.
+4. Log audit ikut dalam backup database (tabel `audit_log`).
 
 ## Layar pembuka dan login
 - Alur: layar pembuka (2,8 detik, bisa diketuk untuk melewati) > Selamat Datang > Masuk. Pengguna yang sudah login langsung ke dashboard setelah layar pembuka.

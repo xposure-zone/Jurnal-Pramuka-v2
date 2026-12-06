@@ -44,7 +44,7 @@ function FormJurnal({ data, jadwalId, tanggal, reload, selesai }) {
       <form onSubmit={kirim} className="space-y-3">
         {ISIAN.map(([k, label, wajib]) => (
           <Field key={k} label={label + (wajib ? ' *' : '')}>
-            <textarea className="input" rows={k === 'kegiatan' ? 4 : 2} required={wajib} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+            <textarea className="input" rows={k === 'kegiatan' ? 4 : 2} required={wajib} maxLength={k === 'materi_latihan' ? 500 : k === 'kegiatan' ? 5000 : 2000} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
           </Field>
         ))}
         <Pesan pesan={pesan} />

@@ -4,7 +4,7 @@ import { LogIn, LogOut, MapPin } from 'lucide-react';
 import usePembina from '@/components/usePembina';
 import { Muat, Card, Judul, Badge, Field, Pesan, useAksi } from '@/components/ui';
 import { pembinaApi } from '@/lib/pembinaApi';
-import { fmtTanggal, fmtJam, jamSekarang, LABEL } from '@/lib/utils';
+import { fmtTanggal, fmtJam, jarakMeter, jamSekarang, LABEL } from '@/lib/utils';
 import { statusCeklok, keMenit } from '@/lib/jendela';
 
 function lokasiGps() {
@@ -58,15 +58,9 @@ export default function Ceklok() {
         else if (absen) petunjuk = bolehPulang ? 'Ceklok pulang sudah dibuka.' : w.pulang.lewat ? 'Waktu ceklok pulang sudah ditutup. Hubungi admin bila perlu koreksi.' : `Ceklok pulang dibuka pukul ${w.pulang.teks}.`;
         else petunjuk = bolehDatang ? 'Ceklok datang sudah dibuka.' : w.datang.lewat ? 'Waktu ceklok datang sudah lewat. Hubungi admin bila perlu koreksi.' : `Ceklok datang dibuka pukul ${w.datang.teks}.`;
         const ambilLokasi = async () => {
-          let p;
-
-          if (process.env.NEXT_PUBLIC_IS_PREVIEW === 'true') {
-            const { lokasiSimulasi } = await import('@/lib/previewRpc');
-            p = lokasiSimulasi(simulasi);
-          } else {
-            p = await lokasiGps();
-          }
-
+          const p = process.env.NEXT_PUBLIC_IS_PREVIEW === 'true'
+            ? { lat: g.latitude + (simulasi === 'dalam' ? 0 : 0.02), lng: g.longitude, akurasi: 10 }
+            : await lokasiGps();
           setPosisi(p);
           return p;
         };
@@ -129,11 +123,8 @@ export default function Ceklok() {
               </div>
               <p className="mt-3 flex items-start gap-1 text-xs text-muted">
                 <MapPin size={14} className="mt-0.5 shrink-0" />
-                {!g.lokasi_diatur
-                  ? 'Titik lokasi belum diatur admin.'
-                  : `Ceklok hanya diterima dalam radius ${g.radius_meter} m dari titik latihan.`}
-                {posisi && g.lokasi_diatur &&
-                  ` Lokasi berhasil diperoleh (akurasi ± ${Math.round(posisi.akurasi)} m).`}
+                {g.latitude == null ? 'Titik lokasi belum diatur admin.' : `Ceklok hanya diterima dalam radius ${g.radius_meter} m dari titik latihan.`}
+                {posisi && g.latitude != null && ` Jarak terakhir: ${Math.round(jarakMeter(g.latitude, g.longitude, posisi.lat, posisi.lng))} m (akurasi ± ${Math.round(posisi.akurasi)} m).`}
               </p>
               {busy && <p className="mt-1 text-xs font-semibold text-pramuka-700">Memproses...</p>}
             </Card>
@@ -148,7 +139,7 @@ export default function Ceklok() {
                     </select>
                   </Field>
                 </div>
-                <Field label="Keterangan"><textarea className="input" rows={2} required value={izin.keterangan} onChange={(e) => setIzin({ ...izin, keterangan: e.target.value })} /></Field>
+                <Field label="Keterangan"><textarea className="input" rows={2} required maxLength={500} value={izin.keterangan} onChange={(e) => setIzin({ ...izin, keterangan: e.target.value })} /></Field>
                 <button className="btn-soft w-full" disabled={busy}>Kirim pengajuan</button>
               </form>
             </Card>
