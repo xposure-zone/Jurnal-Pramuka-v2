@@ -5,7 +5,11 @@ const t = hariIni();
 const lalu = tambahHari(t, -7);
 
 export const mockData = {
-  admin: [{ id: 'adm1', nama: 'Admin Contoh', email: 'admin@preview.local', password: 'preview123' }],
+  admin: [
+    { id: 'adm1', nama: 'Admin Contoh', email: 'admin@preview.local', password: 'preview123', peran: 'admin', aktif: true },
+    { id: 'sa1', nama: 'Super Admin', email: 'super@preview.local', password: 'preview123', peran: 'superadmin', aktif: true },
+  ],
+  pengaturan_sistem: [{ id: 1, pemeliharaan: false, pesan_pemeliharaan: 'Aplikasi sedang dalam pemeliharaan. Silakan coba lagi nanti.', maks_gagal_login: 5, menit_kunci: 15 }],
   pembina: [{ id: 'pb1', username: 'pembina', password: 'preview123', nama: 'Kak Contoh', no_hp: '', aktif: true, dibuat_pada: `${lalu}T00:00:00Z` }],
   rombel: [{ id: 'rb1', nama: 'VII-A', tingkat: 'VII', tahun_ajaran: '2026/2027', aktif: true }],
   siswa: [

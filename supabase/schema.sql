@@ -10,6 +10,22 @@ create table if not exists public.admin (
   id uuid primary key references auth.users(id) on delete cascade,
   nama text not null
 );
+-- Peran: 'admin' (admin sekolah) atau 'superadmin' (penyedia aplikasi, hanya boleh satu akun)
+alter table public.admin
+  add column if not exists email text,
+  add column if not exists aktif boolean not null default true,
+  add column if not exists peran text not null default 'admin' check (peran in ('admin','superadmin'));
+create unique index if not exists uq_satu_superadmin on public.admin ((peran)) where peran = 'superadmin';
+
+-- Pengaturan sistem: hanya SuperAdmin yang bisa melihat dan mengubah (admin sekolah tidak)
+create table if not exists public.pengaturan_sistem (
+  id int primary key default 1 check (id = 1),
+  pemeliharaan boolean not null default false,
+  pesan_pemeliharaan text not null default 'Aplikasi sedang dalam pemeliharaan. Silakan coba lagi nanti.' check (length(pesan_pemeliharaan) <= 200),
+  maks_gagal_login int not null default 5 check (maks_gagal_login between 3 and 10),
+  menit_kunci int not null default 15 check (menit_kunci between 5 and 120)
+);
+insert into public.pengaturan_sistem (id) values (1) on conflict (id) do nothing;
 
 create table if not exists public.pembina (
   id uuid primary key default gen_random_uuid(),
@@ -177,9 +193,19 @@ create trigger trg_cek_komentar before insert or update on public.komentar_mater
 for each row execute function public.cek_komentar();
 
 -- ------------------------- HAK AKSES & RLS ---------------------------
+-- Admin sekolah hanya berlaku bila akunnya aktif dan aplikasi tidak sedang dalam pemeliharaan.
+-- SuperAdmin selalu lolos selama akunnya aktif.
+create or replace function public.is_superadmin() returns boolean
+language sql stable security definer set search_path = public as
+$$ select exists (select 1 from admin where id = auth.uid() and peran = 'superadmin' and aktif) $$;
+
 create or replace function public.is_admin() returns boolean
 language sql stable security definer set search_path = public as
-$$ select exists (select 1 from admin where id = auth.uid()) $$;
+$$ select exists (
+     select 1 from admin a where a.id = auth.uid() and a.aktif
+       and (a.peran = 'superadmin'
+            or not coalesce((select pemeliharaan from pengaturan_sistem where id = 1), false))
+   ) $$;
 
 do $$
 declare t text;
@@ -200,8 +226,25 @@ begin
   end loop;
 end $$;
 
+-- Admin sekolah hanya melihat barisnya sendiri; akun SuperAdmin tidak tampil bagi admin lain.
+-- Hanya SuperAdmin yang boleh menambah/mengubah akun admin (bukan akun SuperAdmin).
+drop policy if exists admin_diri on public.admin;
+drop policy if exists sa_baca on public.admin;
+drop policy if exists sa_kelola on public.admin;
 grant select on public.admin to authenticated;
-create policy admin_penuh on public.admin for select to authenticated using (public.is_admin());
+grant insert (id, nama, email, aktif, peran), update (nama, email, aktif) on public.admin to authenticated;
+create policy admin_diri on public.admin for select to authenticated using (id = auth.uid());
+create policy sa_baca on public.admin for select to authenticated using (public.is_superadmin());
+create policy sa_kelola on public.admin for all to authenticated
+  using (public.is_superadmin() and peran = 'admin')
+  with check (public.is_superadmin() and peran = 'admin');
+
+alter table public.pengaturan_sistem enable row level security;
+revoke all on public.pengaturan_sistem from anon, authenticated;
+grant select, update on public.pengaturan_sistem to authenticated;
+drop policy if exists sa_penuh on public.pengaturan_sistem;
+create policy sa_penuh on public.pengaturan_sistem for all to authenticated
+  using (public.is_superadmin()) with check (public.is_superadmin());
 
 -- password_hash TIDAK diberikan ke siapa pun lewat API
 grant select (id, username, nama, no_hp, aktif, dibuat_pada), delete on public.pembina to authenticated;
@@ -211,7 +254,9 @@ create policy admin_penuh on public.pembina for all to authenticated
 -- Pengunjung (halaman login) hanya boleh tahu nama sekolah
 create or replace function public.info_publik() returns jsonb
 language sql stable security definer set search_path = public as
-$$ select jsonb_build_object('nama_sekolah', nama_sekolah, 'zona_waktu', zona_waktu) from pengaturan where id = 1 $$;
+$$ select jsonb_build_object('nama_sekolah', p.nama_sekolah, 'zona_waktu', p.zona_waktu,
+       'pemeliharaan', s.pemeliharaan, 'pesan_pemeliharaan', s.pesan_pemeliharaan)
+   from pengaturan p, pengaturan_sistem s where p.id = 1 and s.id = 1 $$;
 
 -- ------------------------ FUNGSI UNTUK ADMIN -------------------------
 create or replace function public.admin_simpan_pembina(
@@ -250,6 +295,9 @@ create or replace function public._sesi(p_token text) returns uuid
 language plpgsql security definer set search_path = public, extensions as $$
 declare v uuid;
 begin
+  if (select pemeliharaan from pengaturan_sistem where id = 1) then
+    raise exception '%', (select pesan_pemeliharaan from pengaturan_sistem where id = 1);
+  end if;
   select s.pembina_id into v from sesi_pembina s join pembina p on p.id = s.pembina_id
   where s.token_hash = encode(digest(p_token, 'sha256'), 'hex')
     and s.berlaku_sampai > now() and p.aktif;
@@ -262,9 +310,11 @@ end $$;
 -- Mengembalikan {ok:false} (bukan exception) agar hitungan gagal login tersimpan
 create or replace function public.pembina_login(p_username text, p_password text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare u pembina%rowtype; v_token text;
-  v_gagal constant text := 'Username atau password salah. Akun dikunci 15 menit setelah 5 kali salah.';
+declare u pembina%rowtype; v_token text; cfg pengaturan_sistem%rowtype; v_gagal text;
 begin
+  select * into cfg from pengaturan_sistem where id = 1;
+  if cfg.pemeliharaan then return jsonb_build_object('ok', false, 'pesan', cfg.pesan_pemeliharaan); end if;
+  v_gagal := format('Username atau password salah. Akun dikunci %s menit setelah %s kali salah.', cfg.menit_kunci, cfg.maks_gagal_login);
   select * into u from pembina where username = lower(trim(p_username)) for update;
   -- Akun tidak ada / nonaktif / terkunci: tetap hitung bcrypt dan beri pesan yang sama,
   -- supaya keberadaan username tidak bisa ditebak dari waktu respons atau isi pesan
@@ -274,8 +324,8 @@ begin
   end if;
   if u.password_hash <> crypt(p_password, u.password_hash) then
     update pembina set
-      gagal_login = case when gagal_login >= 4 then 0 else gagal_login + 1 end,
-      terkunci_sampai = case when gagal_login >= 4 then now() + interval '15 minutes' else null end
+      gagal_login = case when gagal_login >= cfg.maks_gagal_login - 1 then 0 else gagal_login + 1 end,
+      terkunci_sampai = case when gagal_login >= cfg.maks_gagal_login - 1 then now() + make_interval(mins => cfg.menit_kunci) else null end
     where id = u.id;
     return jsonb_build_object('ok', false, 'pesan', v_gagal);
   end if;
@@ -540,7 +590,7 @@ end $$;
 create table if not exists public.audit_log (
   id bigint generated always as identity primary key,
   waktu timestamptz not null default now(),
-  aktor_tipe text not null check (aktor_tipe in ('admin','pembina','sistem')),
+  aktor_tipe text not null,
   aktor_id uuid,
   aktor_nama text,
   tabel text not null,
@@ -550,6 +600,10 @@ create table if not exists public.audit_log (
   lama jsonb,
   baru jsonb
 );
+-- Database lama: perluas daftar jenis pelaku agar mencakup 'superadmin'
+alter table public.audit_log drop constraint if exists audit_log_aktor_tipe_check;
+alter table public.audit_log add constraint audit_log_aktor_tipe_check
+  check (aktor_tipe in ('admin','superadmin','pembina','sistem'));
 create index if not exists idx_audit_waktu on public.audit_log(waktu desc);
 create index if not exists idx_audit_tabel on public.audit_log(tabel, waktu desc);
 
@@ -585,8 +639,8 @@ begin
     v_tipe := 'pembina'; v_id := v_pb::uuid;
     select nama into v_nama from pembina where id = v_id;
   elsif auth.uid() is not null and exists (select 1 from admin where id = auth.uid()) then
-    v_tipe := 'admin'; v_id := auth.uid();
-    select nama into v_nama from admin where id = v_id;
+    v_id := auth.uid();
+    select nama, peran into v_nama, v_tipe from admin where id = v_id;
   end if;
 
   v_ctx := case tg_table_name
@@ -596,6 +650,8 @@ begin
     when 'materi' then coalesce(n, o) ->> 'judul'
     when 'libur' then (coalesce(n, o) ->> 'tanggal') || ' ' || (coalesce(n, o) ->> 'keterangan')
     when 'pengaturan' then 'Pengaturan'
+    when 'pengaturan_sistem' then 'Pengaturan sistem'
+    when 'admin' then coalesce(n, o) ->> 'nama'
     when 'komentar_materi' then left(coalesce(n, o) ->> 'isi', 60)
     when 'absen_pembina' then (select nama from pembina where id = (coalesce(n, o) ->> 'pembina_id')::uuid) || ' • ' || (coalesce(n, o) ->> 'tanggal')
     when 'jadwal' then (select nama from pembina where id = (coalesce(n, o) ->> 'pembina_id')::uuid) || ' • ' || (select nama from rombel where id = (coalesce(n, o) ->> 'rombel_id')::uuid)
@@ -613,7 +669,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['pembina','rombel','siswa','jadwal','libur','absen_pembina','pertemuan',
-    'absen_siswa','jurnal','materi','komentar_materi','pengaturan']
+    'absen_siswa','jurnal','materi','komentar_materi','pengaturan','admin','pengaturan_sistem']
   loop
     execute format('drop trigger if exists trg_audit on public.%I', t);
     execute format('create trigger trg_audit after insert or update or delete on public.%I
@@ -639,6 +695,8 @@ revoke execute on function public.is_admin() from public, anon;
 revoke execute on function public.admin_simpan_pembina(uuid,text,text,text,text,boolean) from public, anon;
 grant execute on function public.admin_simpan_pembina(uuid,text,text,text,text,boolean) to authenticated;
 grant execute on function public.is_admin() to authenticated;
+revoke execute on function public.is_superadmin() from public, anon;
+grant execute on function public.is_superadmin() to authenticated;
 grant execute on function
   public.info_publik(), public.pembina_login(text,text), public.pembina_logout(text), public.pembina_data(text),
   public.pembina_ceklok(text,text,double precision,double precision,double precision),

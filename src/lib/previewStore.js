@@ -5,7 +5,7 @@ export const mem = structuredClone(mockData);
 export const idBaru = () => Math.random().toString(36).slice(2, 10);
 
 const UNIK = {
-  pembina: [['username']], rombel: [['nama', 'tahun_ajaran']], siswa: [['nis']],
+  admin: [['email']], pembina: [['username']], rombel: [['nama', 'tahun_ajaran']], siswa: [['nis']],
   absen_pembina: [['pembina_id', 'tanggal']], pertemuan: [['jadwal_id', 'tanggal']],
   absen_siswa: [['pertemuan_id', 'siswa_id']], jurnal: [['pertemuan_id']],
 };
@@ -79,5 +79,8 @@ export function memSimpanPembina(p) {
 export function previewLoginAdmin(email, password) {
   const a = mem.admin.find((x) => x.email === email && x.password === password);
   if (!a) throw new Error('Email atau password salah.');
-  return { role: 'admin', id: a.id, nama: a.nama };
+  if (!a.aktif) throw new Error('Akun ini dinonaktifkan. Hubungi SuperAdmin.');
+  const sis = mem.pengaturan_sistem[0];
+  if (a.peran !== 'superadmin' && sis.pemeliharaan) throw new Error(sis.pesan_pemeliharaan);
+  return { role: a.peran === 'superadmin' ? 'superadmin' : 'admin', id: a.id, nama: a.nama };
 }

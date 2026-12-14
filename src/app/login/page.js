@@ -19,7 +19,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [lihat, setLihat] = useState(false);
   const [dialog, setDialog] = useState(null);
-  const { nama: sekolah, error } = useSekolah();
+  const { nama: sekolah, error, pemeliharaan, pesan: pesanPemeliharaan } = useSekolah();
   const { busy, pesan, jalankan } = useAksi();
   const peran = akun.includes('@') ? 'Admin' : 'Pembina';
 
@@ -51,6 +51,7 @@ export default function LoginPage() {
           </header>
 
           <section className="panel-naik -mt-8 flex-1 rounded-t-[2rem] bg-surface px-7 pb-8 pt-8">
+            {pemeliharaan && <p role="status" className="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">{pesanPemeliharaan}</p>}
             <Pesan pesan={pesan || (error ? { ok: false, teks: error } : null)} />
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); masuk(akun, password); }}>
               <label className="relative block">
@@ -83,6 +84,7 @@ export default function LoginPage() {
                 <div className="grid grid-cols-2 gap-2">
                   <button type="button" className="btn-soft !px-2 !text-xs" disabled={busy} onClick={() => masuk('admin@preview.local', 'preview123')}>Masuk sebagai Admin</button>
                   <button type="button" className="btn-soft !px-2 !text-xs" disabled={busy} onClick={() => masuk('pembina', 'preview123')}>Masuk sebagai Pembina</button>
+                  <button type="button" className="btn-soft col-span-2 !px-2 !text-xs" disabled={busy} onClick={() => masuk('super@preview.local', 'preview123')}>Masuk sebagai SuperAdmin</button>
                 </div>
               </div>
             )}
@@ -94,7 +96,7 @@ export default function LoginPage() {
         <Modal title="Lupa password?" onClose={() => setDialog(null)}>
           <div className="space-y-3 text-sm text-body">
             <p><strong>Pembina:</strong> hubungi admin. Admin dapat mengatur ulang password di menu Data Pembina.</p>
-            <p><strong>Admin:</strong> hubungi pengelola proyek Supabase sekolah untuk mengatur ulang akun.</p>
+            <p><strong>Admin:</strong> hubungi SuperAdmin (penyedia aplikasi) untuk mengatur ulang password.</p>
           </div>
         </Modal>
       )}

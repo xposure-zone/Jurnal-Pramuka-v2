@@ -1,5 +1,6 @@
 import { IS_PREVIEW } from './config';
 import { getSupabase, cek } from './supabase';
+import { infoPublik } from './db';
 import { pembinaApi } from './pembinaApi';
 
 const KEY = 'jpp_session';
@@ -21,18 +22,24 @@ export const sesiAktif = () => bacaSesi() || memori;
 export async function loginAdmin(email, password) {
   if (process.env.NEXT_PUBLIC_IS_PREVIEW === 'true') {
     const { previewLoginAdmin } = await import('./previewStore');
-    simpanSesi(previewLoginAdmin(email, password));
-    return;
+    const s = previewLoginAdmin(email, password);
+    simpanSesi(s);
+    return s.role;
   }
   const sb = getSupabase();
   const { data, error } = await sb.auth.signInWithPassword({ email, password });
   if (error) throw new Error('Email atau password salah.');
-  const admin = cek(await sb.from('admin').select('id,nama').eq('id', data.user.id).maybeSingle());
-  if (!admin) {
-    await sb.auth.signOut();
-    throw new Error('Akun ini belum terdaftar sebagai admin.');
+  const admin = cek(await sb.from('admin').select('id,nama,peran,aktif').eq('id', data.user.id).maybeSingle());
+  const tolak = async (pesan) => { await sb.auth.signOut(); throw new Error(pesan); };
+  if (!admin) await tolak('Akun ini belum terdaftar sebagai admin.');
+  if (!admin.aktif) await tolak('Akun ini dinonaktifkan. Hubungi SuperAdmin.');
+  if (admin.peran !== 'superadmin') {
+    const info = await infoPublik();
+    if (info?.pemeliharaan) await tolak(info.pesan_pemeliharaan || 'Aplikasi sedang dalam pemeliharaan.');
   }
-  simpanSesi({ role: 'admin', id: admin.id, nama: admin.nama });
+  const role = admin.peran === 'superadmin' ? 'superadmin' : 'admin';
+  simpanSesi({ role, id: admin.id, nama: admin.nama });
+  return role;
 }
 
 export async function loginPembina(username, password) {
@@ -45,8 +52,7 @@ export async function loginPembina(username, password) {
 export async function login(akun, password) {
   const id = akun.trim();
   if (id.includes('@')) {
-    await loginAdmin(id, password);
-    return 'admin';
+    return loginAdmin(id, password);
   }
   await loginPembina(id, password);
   return 'pembina';
@@ -55,8 +61,10 @@ export async function login(akun, password) {
 // Memastikan sesi masih sah untuk peran yang diminta
 export async function periksaSesi(role) {
   const s = sesiAktif();
-  if (!s || s.role !== role) return null;
-  if (!IS_PREVIEW && role === 'admin') {
+  // Halaman admin juga boleh dibuka SuperAdmin; halaman SuperAdmin hanya untuk SuperAdmin
+  const cocok = role === 'admin' ? s?.role === 'admin' || s?.role === 'superadmin' : s?.role === role;
+  if (!cocok) return null;
+  if (!IS_PREVIEW && (s.role === 'admin' || s.role === 'superadmin')) {
     const sb = getSupabase();
     const { data } = await sb.auth.getSession();
     if (!data.session || data.session.user.id !== s.id) { hapusSesi(); return null; }
@@ -68,7 +76,7 @@ export async function logout() {
   const s = sesiAktif();
   try {
     if (s?.role === 'pembina') await pembinaApi('pembina_logout', {});
-    if (!IS_PREVIEW && s?.role === 'admin') cek(await getSupabase().auth.signOut());
+    if (!IS_PREVIEW && (s?.role === 'admin' || s?.role === 'superadmin')) cek(await getSupabase().auth.signOut());
   } catch { /* sesi lokal tetap dihapus */ }
   hapusSesi();
 }

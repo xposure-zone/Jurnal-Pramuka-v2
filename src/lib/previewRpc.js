@@ -14,6 +14,7 @@ const gagal = (m) => { throw new Error(m); };
 function sesi(token) {
   const id = String(token || '').replace('preview-', '');
   const p = mem.pembina.find((x) => x.id === id && x.aktif);
+  if (mem.pengaturan_sistem[0].pemeliharaan) gagal(mem.pengaturan_sistem[0].pesan_pemeliharaan);
   return p || gagal('SESI_BERAKHIR');
 }
 function pertemuanUntuk(pid, jadwalId, tanggal) {
@@ -28,6 +29,8 @@ function pertemuanUntuk(pid, jadwalId, tanggal) {
 
 const fungsi = {
   pembina_login({ p_username, p_password }) {
+    const sis = mem.pengaturan_sistem[0];
+    if (sis.pemeliharaan) return { ok: false, pesan: sis.pesan_pemeliharaan };
     const p = mem.pembina.find((x) => x.username === p_username.trim().toLowerCase() && x.password === p_password && x.aktif);
     return p ? { ok: true, token: `preview-${p.id}`, id: p.id, nama: p.nama } : { ok: false, pesan: 'Username atau password salah. Akun dikunci 15 menit setelah 5 kali salah.' };
   },

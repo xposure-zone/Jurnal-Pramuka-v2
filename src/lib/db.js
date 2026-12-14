@@ -102,7 +102,9 @@ export function urlFile(path) {
 
 export async function infoPublik() {
   if (process.env.NEXT_PUBLIC_IS_PREVIEW === 'true') {
-    return (await import('./previewStore')).memList('pengaturan', {})[0];
+    const { memList } = await import('./previewStore');
+    const { pemeliharaan, pesan_pemeliharaan } = memList('pengaturan_sistem', {})[0];
+    return { ...memList('pengaturan', {})[0], pemeliharaan, pesan_pemeliharaan };
   }
   return cek(await getSupabase().rpc('info_publik'));
 }

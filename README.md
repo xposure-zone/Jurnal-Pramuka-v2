@@ -27,7 +27,7 @@ Buka http://localhost:3000 dan gunakan tombol Quick Login.
    insert into public.admin (id, nama)
    select id, 'Nama Admin' from auth.users where email = 'admin@sekolahanda.sch.id';
    ```
-   Pastikan hasilnya 1 baris. Disarankan juga mematikan pendaftaran mandiri (Authentication > Sign In / Providers).
+   Pastikan hasilnya 1 baris. Bila ingin ada SuperAdmin, lihat bagian SuperAdmin di bawah. Disarankan juga mematikan pendaftaran mandiri (Authentication > Sign In / Providers).
 
 ## 3. Hubungkan ke database asli
 Edit `.env.local`:
@@ -103,6 +103,34 @@ Unduh template dari tombol Impor. Format sel tanggal: `YYYY-MM-DD`, `DD/MM/YYYY`
 - Chip **Hadir/Sakit/Izin/Alpa** di kartu bisa diketuk untuk melihat nama siswanya (chip 0 tidak bisa diketuk). Komponen: `src/components/ChipKehadiran.jsx`.
 - Tombol **+** atau **Isi ›** membuka formulir layar penuh. Jurnal hanya bisa diubah, tidak ada hapus. Tidak ada perubahan database.
 
+## SuperAdmin (penyedia aplikasi)
+SuperAdmin adalah satu akun khusus untuk penyedia aplikasi. Ia masuk lewat halaman login yang sama (pakai email) dan diarahkan ke menu SuperAdmin. Admin sekolah tidak bisa melihat atau mengubah akun ini (dijaga RLS di database, bukan hanya disembunyikan).
+
+**Menu SuperAdmin:** Akun Admin (tambah, nonaktifkan/aktifkan, reset password), Pengaturan Sistem (mode pemeliharaan, batas salah login dan lama kunci), Backup & Ekspor (Excel/JSON seluruh data), Log Audit (ekspor Excel). SuperAdmin juga bisa membuka semua menu admin.
+
+**Pemasangan (sekali saja), setelah menjalankan ulang `supabase/schema.sql`:**
+1. Buat akun di Authentication > Users > Add user (Auto Confirm), lalu daftarkan sebagai SuperAdmin di SQL Editor (hanya boleh satu):
+   ```sql
+   insert into public.admin (id, nama, email, peran)
+   select id, 'Nama Anda', email, 'superadmin' from auth.users where email = 'anda@email.com';
+   ```
+2. Deploy Edge Function (diperlukan agar SuperAdmin bisa membuat akun admin dari aplikasi, karena itu butuh kunci service role yang tidak boleh ada di browser). Pasang Supabase CLI, lalu di folder proyek:
+   ```bash
+   supabase login
+   supabase link --project-ref ID-PROYEK-ANDA
+   supabase functions deploy kelola-admin --no-verify-jwt
+   ```
+   Kunci service role disediakan Supabase ke fungsi secara otomatis; Anda tidak perlu menyalinnya ke mana pun. Fungsi memeriksa sendiri bahwa pemanggilnya SuperAdmin. Deploy ulang hanya bila file `supabase/functions/kelola-admin/index.ts` berubah.
+3. Setelah itu seluruh pengelolaan admin dilakukan dari aplikasi tanpa membuka dashboard Supabase.
+
+**Catatan:**
+- Admin yang dibuat atau di-reset SuperAdmin diminta mengganti password sementara saat masuk.
+- Admin yang dinonaktifkan tidak bisa masuk dan tokennya tidak bisa diperbarui.
+- Mode pemeliharaan memblokir admin sekolah dan pembina di sisi database; SuperAdmin tetap bisa masuk.
+- Tindakan SuperAdmin tercatat di log audit dengan penanda SuperAdmin.
+- Admin lama yang dibuat sebelum v11 otomatis berstatus aktif; kolom emailnya kosong (tidak mengganggu login).
+- Backup Excel/JSON tidak mencakup file materi di Storage.
+
 ## Keamanan dan log audit
 **Setelah memperbarui file, jalankan ulang seluruh `supabase/schema.sql` di SQL Editor** (aman diulang, data tidak berubah).
 - **Log Aktivitas** (menu admin): mencatat siapa, kapan, apa yang berubah (nilai lama dan baru) pada pembina, rombel, siswa, jadwal, libur, absen, jurnal, materi, komentar, dan pengaturan. Log hanya bisa ditambah. Tidak bisa diubah atau dihapus lewat aplikasi, bahkan oleh admin. Hash password dan hitungan gagal login tidak dicatat. Log disimpan selamanya.
@@ -113,7 +141,7 @@ Unduh template dari tombol Impor. Format sel tanggal: `YYYY-MM-DD`, `DD/MM/YYYY`
 **Pengaturan Supabase yang perlu Anda lakukan sendiri (tidak bisa lewat kode):**
 1. Authentication > Providers > Email: matikan **Allow new users to sign up**. Buat akun admin lewat Users > Add user.
 2. Aktifkan **Leaked password protection** bila tersedia di paket Anda.
-3. Jangan pernah menaruh `service_role key` di kode atau di variabel `NEXT_PUBLIC_*`.
+3. Jangan pernah menaruh `service_role key` di kode atau di variabel `NEXT_PUBLIC_*` (Edge Function SuperAdmin mendapatkannya otomatis di sisi server).
 4. Log audit ikut dalam backup database (tabel `audit_log`).
 
 ## Layar pembuka dan login

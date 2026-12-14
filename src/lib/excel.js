@@ -27,6 +27,20 @@ export async function eksporExcel(namaFile, columns, rows, namaSheet = 'Data') {
   unduh(await wb.xlsx.writeBuffer(), `${namaFile}.xlsx`);
 }
 
+// sheets: [{ nama, rows }]; kolom diambil dari gabungan kunci baris. Nilai objek ditulis sebagai JSON.
+export async function eksporExcelBanyak(namaFile, sheets) {
+  const wb = await buatWorkbook();
+  for (const { nama, rows } of sheets) {
+    const ws = wb.addWorksheet(nama.slice(0, 31));
+    const kunci = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    ws.columns = kunci.map((k) => ({ header: k, key: k, width: Math.min(40, Math.max(k.length + 2, 12)) }));
+    rows.forEach((r) => ws.addRow(Object.fromEntries(kunci.map((k) => [k, r[k] !== null && typeof r[k] === 'object' ? JSON.stringify(r[k]) : r[k]]))));
+    ws.getRow(1).font = { bold: true };
+    ws.views = [{ state: 'frozen', ySplit: 1 }];
+  }
+  unduh(await wb.xlsx.writeBuffer(), `${namaFile}.xlsx`);
+}
+
 function nilaiSel(cell) {
   let v = cell.value;
   if (v && typeof v === 'object' && !(v instanceof Date)) {
